@@ -1,0 +1,1488 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rascunhos: exemplo</title>
+<style>
+/* =====================================================================
+   1. TOKENS E PAINEL DO RASCUNHO
+   Os blocos 1 e 2 podem ser levados para outro projeto. Eles só usam os
+   tokens --draft-* e não dependem do DevTools nem de componentes oficiais.
+   ===================================================================== */
+:root {
+  color-scheme: light;
+  --draft-bg: #f3f6f5;
+  --draft-surface: #ffffff;
+  --draft-text: #1b2422;
+  --draft-muted: #5b6965;
+  --draft-border: #cdd6d3;
+  --draft-field: #86958f;
+  --draft-hover: #edf3f1;
+  --draft-focus: #0b6e5f;
+  --draft-on-focus: #ffffff;
+  --draft-notice: #fff3d6;
+  --draft-notice-text: #664600;
+  --draft-danger: #b3261e;
+  --draft-in-progress: #2468b0;
+  --draft-in-review: #a86700;
+  --draft-approved: #0b7d5a;
+  --draft-implemented: #6d4fb3;
+  --draft-discarded: #7a8582;
+  --draft-radius: 8px;
+  --draft-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --draft-z: 30;
+  --draft-top: 20vh;       /* o topo do ícone fica a 1/5 da altura da tela */
+  --draft-tab-width: 32px;
+  --draft-tab-height: 24px;
+  --draft-panel-width: min(224px, calc(100vw - 48px));
+  --draft-open: 320ms;
+  --draft-close: 200ms;
+  --draft-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --draft-bg: #121816; --draft-surface: #222c29; --draft-text: #e8efed; --draft-muted: #a0afaa;
+    --draft-border: #465550; --draft-field: #6f827b; --draft-hover: #2e3b37; --draft-focus: #62c7b3;
+    --draft-on-focus: #08231d; --draft-notice: #3a2d0e; --draft-notice-text: #f2d58f; --draft-danger: #ff9a92;
+    --draft-in-progress: #7db4ee; --draft-in-review: #e6b04d; --draft-approved: #5fcf9f;
+    --draft-implemented: #b9a1f2; --draft-discarded: #93a19c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --draft-bg: #121816; --draft-surface: #222c29; --draft-text: #e8efed; --draft-muted: #a0afaa;
+  --draft-border: #465550; --draft-field: #6f827b; --draft-hover: #2e3b37; --draft-focus: #62c7b3;
+  --draft-on-focus: #08231d; --draft-notice: #3a2d0e; --draft-notice-text: #f2d58f; --draft-danger: #ff9a92;
+  --draft-in-progress: #7db4ee; --draft-in-review: #e6b04d; --draft-approved: #5fcf9f;
+  --draft-implemented: #b9a1f2; --draft-discarded: #93a19c;
+}
+.draft-panel {
+  --draft-closed: inset(0 calc(100% - var(--draft-tab-width)) calc(100% - var(--draft-tab-height)) 0 round 0 0 var(--draft-radius) 0);
+  --draft-opened: inset(0 0 0 0 round 0 0 var(--draft-radius) 0);
+  position: fixed;
+  left: 0;
+  top: var(--draft-top);
+  z-index: var(--draft-z);
+  font: 14px/20px var(--draft-font);
+  color: var(--draft-text);
+}
+.draft-panel *, .draft-panel *::before, .draft-panel *::after { box-sizing: border-box; }
+.draft-tab, .draft-box { position: absolute; left: 0; top: 0; border: 1px solid var(--draft-border); border-left: 0; background: var(--draft-surface); }
+.draft-tab {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--draft-tab-width);
+  height: var(--draft-tab-height);
+  margin: 0;
+  padding: 0;
+  border-radius: 0 6px 6px 0;
+  color: var(--draft-muted);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  opacity: 0.5;
+  cursor: pointer;
+  transition: transform 280ms var(--draft-ease) 60ms, opacity 150ms, color 150ms;
+}
+.draft-panel svg { width: 16px; height: 16px; flex: none; }
+.draft-tab:hover, .draft-tab:focus-visible { opacity: 1; }
+.draft-tab:focus-visible, .draft-box :is(a, button, input):focus-visible { outline: 2px solid var(--draft-focus); outline-offset: -2px; }
+.draft-panel.is-open .draft-tab {
+  transform: translateX(calc(var(--draft-panel-width) - 1px));
+  opacity: 1;
+  color: var(--draft-text);
+  box-shadow: none;
+  transition-delay: 0s;
+}
+.draft-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 8px;
+  width: var(--draft-panel-width);
+  max-height: calc(100vh - var(--draft-top) - 16px);
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 0 0 var(--draft-radius) 0;
+  clip-path: var(--draft-closed);
+  visibility: hidden;
+  pointer-events: none;
+  transition: clip-path var(--draft-close) var(--draft-ease) 100ms, visibility 0s linear calc(var(--draft-close) + 100ms);
+}
+.draft-panel.is-open .draft-box {
+  clip-path: var(--draft-opened);
+  visibility: visible;
+  pointer-events: auto;
+  transition: clip-path var(--draft-open) var(--draft-ease), visibility 0s;
+}
+.draft-box > * { margin: 0; opacity: 0; transform: translateY(4px); transition: opacity 100ms, transform 100ms; }
+.draft-panel.is-open .draft-box > * {
+  opacity: 1;
+  transform: none;
+  transition: opacity 220ms ease-out, transform 220ms var(--draft-ease);
+  transition-delay: calc(200ms + var(--i, 0) * 50ms);
+}
+.draft-panel:not(.is-ready) .draft-box :is(a, button, input) { pointer-events: none; }
+.draft-box [hidden] { display: none; }
+.draft-title, .draft-wide { grid-column: 1 / -1; }
+.draft-title { font-weight: 600; }
+.draft-group { display: grid; gap: 6px; min-width: 0; }
+.draft-label { display: flex; justify-content: space-between; gap: 8px; color: var(--draft-muted); font-size: 13px; }
+.draft-box button, .draft-combo input { min-width: 0; height: 32px; margin: 0; border: 1px solid var(--draft-border); border-radius: 4px; background: var(--draft-surface); color: var(--draft-text); font: inherit; }
+.draft-box button { padding: 0 8px; cursor: pointer; }
+.draft-box button:hover { background: var(--draft-hover); }
+.draft-box button[aria-pressed="true"] { border-color: var(--draft-focus); background: var(--draft-hover); font-weight: 500; }
+.draft-box button[aria-disabled="true"] { border-style: dashed; background: none; color: var(--draft-muted); cursor: not-allowed; }
+.draft-icons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.draft-icons button { display: grid; place-items: center; padding: 0; color: var(--draft-muted); }
+.draft-icons button[aria-pressed="true"] { color: var(--draft-text); }
+
+/* Combobox: a lista fica dentro do painel. Assim, usá-la não conta como sair dele. */
+.draft-combo { position: relative; }
+.draft-combo::after { content: ""; position: absolute; top: 11px; right: 11px; width: 6px; height: 6px; border-right: 2px solid var(--draft-muted); border-bottom: 2px solid var(--draft-muted); transform: rotate(45deg); pointer-events: none; }
+.draft-combo input { width: 100%; padding: 0 28px 0 8px; text-overflow: ellipsis; }
+.draft-combo input:disabled { background: var(--draft-hover); color: var(--draft-muted); opacity: 1; }
+.draft-popup { position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; right: 0; border: 1px solid var(--draft-border); border-radius: 4px; background: var(--draft-surface); box-shadow: 0 6px 16px rgb(0 0 0 / 0.16); }
+.draft-popup ul { max-height: calc(var(--draft-slots) * 32px); margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.draft-popup li { position: relative; height: 32px; padding: 0 28px 0 8px; overflow: hidden; line-height: 32px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.draft-popup li.is-active { background: var(--draft-hover); }
+.draft-popup li[aria-disabled="true"] { color: var(--draft-muted); text-decoration: line-through; cursor: not-allowed; }
+.draft-popup li[aria-selected="true"] { font-weight: 600; }
+.draft-popup li[aria-selected="true"]::after { content: "✓"; position: absolute; right: 8px; }
+.draft-popup p { margin: 0; padding: 6px 8px; color: var(--draft-muted); }
+.draft-popup p:empty { display: none; }
+
+/* Lista: a altura é sempre a mesma. Sobram espaços cinza ou a lista rola por dentro. */
+.draft-list { position: relative; display: grid; align-content: start; gap: 4px; height: calc(var(--draft-slots) * 32px + (var(--draft-slots) - 1) * 4px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.draft-list button { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.draft-slot { height: 32px; border-radius: 4px; background: var(--draft-hover); }
+/* Links: só existem quando não há DevTools. O espaço deles é fixo. */
+.draft-links { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px; margin-inline: -6px; }
+.draft-links a { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; height: 32px; padding: 0 6px; border-radius: 4px; color: inherit; font-size: 13px; text-decoration: none; }
+.draft-links a:hover { background: var(--draft-hover); }
+.draft-links span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-links svg { color: var(--draft-muted); }
+/* Auxiliares (opcionais): ícones discretos, alinhados à direita. */
+.draft-helpers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; margin: -4px -4px -4px 0; }
+.draft-box .draft-helpers button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-color: transparent; background: none; color: var(--draft-muted); }
+.draft-box .draft-helpers button:is(:hover, :focus-visible) { background: var(--draft-hover); color: var(--draft-text); }
+@media (pointer: coarse) { .draft-combo input { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) {
+  .draft-panel .draft-tab, .draft-panel .draft-box, .draft-panel .draft-box > * { transition: none; }
+}
+@media print { .draft-panel { display: none; } }
+
+/* =====================================================================
+   2. LISTA E VISUALIZAÇÃO DOS RASCUNHOS
+   ===================================================================== */
+:is(.drafts, .drafts-dialog, .drafts-viewer), :is(.drafts, .drafts-dialog, .drafts-viewer) * { box-sizing: border-box; }
+.drafts-label::before, .drafts-label::after { box-sizing: border-box; }
+.drafts, .drafts-dialog { color: var(--draft-text); font: 15px/1.5 var(--draft-font); }
+.drafts :is(h1, h2, p, ul), .drafts-dialog :is(h2, p, ul, fieldset) { margin: 0; padding: 0; }
+.drafts ul, .drafts-dialog ul { list-style: none; }
+.drafts-dialog fieldset { border: 0; min-width: 0; }
+.drafts :is(button, input, select), .drafts-dialog :is(button, input, select, textarea) { color: inherit; font: inherit; }
+.drafts :is(button, summary, select), .drafts-dialog button { cursor: pointer; }
+.drafts svg { display: block; flex: none; }
+.drafts :focus-visible, .drafts-dialog :focus-visible { outline: 2px solid var(--draft-focus); outline-offset: 2px; }
+.drafts { container: drafts / inline-size; max-width: 1120px; margin-inline: auto; }
+.drafts-page { display: grid; gap: 20px; padding: 32px 36px 96px; }
+.drafts-page > * { min-width: 0; }
+.drafts-back { justify-self: start; color: var(--draft-focus); font-size: 14px; }
+.drafts-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.drafts-head h1 { font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; }
+.drafts-head p { color: var(--draft-muted); }
+.drafts-btn { min-height: 40px; padding: 7px 16px; border: 1px solid var(--draft-focus); border-radius: var(--draft-radius); background: var(--draft-focus); color: var(--draft-on-focus) !important; font-weight: 600 !important; }
+.drafts-btn.is-plain { border-color: var(--draft-field); background: transparent; color: var(--draft-text) !important; font-weight: 500 !important; }
+.drafts-btn.is-danger { border-color: var(--draft-danger); background: transparent; color: var(--draft-danger) !important; }
+.drafts-link { padding: 0; border: 0; background: none; font-weight: 600 !important; text-decoration: underline; text-underline-offset: 3px; }
+.drafts-tools { display: flex; flex-wrap: wrap; gap: 10px; }
+.drafts-search { position: relative; flex: 1 1 260px; }
+.drafts-search svg { position: absolute; left: 12px; top: 50%; translate: 0 -50%; color: var(--draft-muted); pointer-events: none; }
+.drafts-tools :is(input, select), .drafts-field :is(input, select, textarea) { min-height: 42px; padding: 8px 12px; border: 1px solid var(--draft-field); border-radius: var(--draft-radius); background: var(--draft-surface); }
+.drafts-tools input { width: 100%; padding-left: 38px; }
+.drafts-tools select { flex: 0 1 210px; }
+.drafts-warnings { border-radius: var(--draft-radius); background: var(--draft-notice); color: var(--draft-notice-text); font-size: 14px; }
+.drafts-warnings summary { padding: 10px 14px; font-weight: 600; }
+.drafts-warnings ul { display: grid; gap: 10px; padding: 0 14px 14px 32px; list-style: disc; }
+.drafts-warnings p { max-width: 70ch; }
+.drafts-none { display: grid; justify-items: start; gap: 10px; padding: 28px; border: 1px dashed var(--draft-field); border-radius: 10px; }
+
+/* Árvore: pastas, subpastas e rascunhos em um só bloco. --d é o nível. */
+.drafts-tree { border: 1px solid var(--draft-border); border-radius: 10px; background: var(--draft-surface); overflow: clip; }
+.drafts-tree li + li, .drafts-branch > ul { border-top: 1px solid var(--draft-border); }
+.drafts-folder { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 10px 3px calc(10px + var(--d) * 24px); background: color-mix(in srgb, var(--draft-bg) 55%, var(--draft-surface)); }
+.drafts-fold { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 4px 6px; border: 0; border-radius: 6px; background: none; font-weight: 600 !important; text-align: left; }
+.drafts-fold svg { color: var(--draft-muted); }
+.drafts-fold .is-chevron { transition: rotate 160ms ease; }
+.drafts-fold[aria-expanded="true"] .is-chevron { rotate: 90deg; }
+.drafts-fold span:first-of-type { overflow-wrap: anywhere; }
+.drafts-count { color: var(--draft-muted); font-size: 13px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.drafts-empty { padding: 12px 16px 12px calc(44px + var(--d) * 24px); color: var(--draft-muted); font-size: 14px; }
+.drafts-row { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px 14px; padding: 7px 10px 7px calc(20px + var(--d) * 24px); }
+.drafts-row:hover { background: var(--draft-hover); }
+.drafts-row > svg { color: var(--draft-muted); }
+.drafts-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 10px; }
+.drafts-name { color: inherit; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.drafts-name::after { content: ""; position: absolute; inset: 0; }
+.drafts-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.drafts .drafts-name:focus-visible { outline: none; }
+.drafts-row:has(.drafts-name:focus-visible) { outline: 2px solid var(--draft-focus); outline-offset: -2px; }
+.drafts code, .drafts-dialog code { color: var(--draft-muted); font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.drafts-row :is(p, small, time) { color: var(--draft-muted); font-size: 13px; }
+.drafts-row time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drafts-label { position: relative; z-index: 1; display: inline-flex; align-items: center; color: var(--c); }
+.drafts-label::before { content: ""; position: absolute; left: 10px; width: 8px; height: 8px; border: 2px solid currentColor; border-radius: 50%; background: currentColor; pointer-events: none; }
+.drafts-label[data-status="discarded"]::before { background: transparent; }
+.drafts-label::after { content: ""; position: absolute; right: 10px; width: 8px; height: 8px; border: solid var(--draft-muted); border-width: 0 1.5px 1.5px 0; translate: 0 -2px; rotate: 45deg; pointer-events: none; }
+.drafts-label select { appearance: none; min-height: 28px; padding: 2px 25px; border: 1px solid var(--draft-border); border-radius: 999px; background: var(--draft-surface); color: var(--draft-text); font-size: 13px; }
+.drafts-label select:hover { border-color: var(--draft-field); }
+.drafts-label[data-status="in-progress"] { --c: var(--draft-in-progress); }
+.drafts-label[data-status="in-review"] { --c: var(--draft-in-review); }
+.drafts-label[data-status="approved"] { --c: var(--draft-approved); }
+.drafts-label[data-status="implemented"] { --c: var(--draft-implemented); }
+.drafts-label[data-status="discarded"] { --c: var(--draft-discarded); }
+.drafts-settings { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--draft-muted) !important; }
+.drafts-settings:hover { background: var(--draft-border); }
+
+.drafts-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--draft-border); border-radius: 14px; background: var(--draft-surface); box-shadow: 0 18px 50px rgb(0 0 0 / 0.22); }
+.drafts-dialog::backdrop { background: rgb(10 18 16 / 0.5); }
+.drafts-dialog form { display: grid; gap: 16px; padding: 22px; }
+.drafts-dialog h2 { font-size: 19px; line-height: 1.3; }
+.drafts-dialog small, .drafts-note { color: var(--draft-muted); font-size: 13.5px; }
+.drafts-field { display: grid; gap: 5px; min-width: 0; }
+.drafts-field > label, .drafts-dialog legend { padding: 0; font-size: 14px; font-weight: 600; }
+.drafts-field :is(input, select, textarea) { width: 100%; }
+.drafts-field :is(input, select):disabled { opacity: 0.6; }
+.drafts-pair { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 12px; }
+.drafts-radios { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
+.drafts-radios label { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; }
+.drafts-radios input { margin: 0; accent-color: var(--draft-focus); }
+.drafts-error { color: var(--draft-danger); font-size: 14px; }
+.drafts-error[hidden] { display: none; }
+.drafts-files { display: grid; gap: 8px; padding: 12px 14px !important; border: 1px solid var(--draft-border); border-radius: var(--draft-radius); }
+.drafts-files li { display: grid; gap: 1px; }
+.drafts-files span { font-size: 13px; }
+.drafts-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.drafts-actions .is-first { margin-right: auto; }
+
+/* O menu fica fora do iframe, e o rascunho, dentro. */
+.drafts-viewer { display: grid; place-items: center; height: 100%; background: var(--draft-bg); }
+.drafts-viewer iframe { display: block; width: 100%; height: 100%; border: 0; background: #ffffff; }
+.drafts-viewer[data-device="mobile"] { padding: 20px 12px; }
+.drafts-viewer[data-device="mobile"] iframe { width: 390px; max-width: 100%; max-height: 844px; border: 1px solid var(--draft-field); border-radius: 22px; }
+.drafts-blocked { display: grid; gap: 14px; max-width: 620px; margin: 64px auto; padding: 24px 44px; color: var(--draft-text); font: 15px/1.5 var(--draft-font); }
+.drafts-blocked :is(h1, p, dl, dd) { margin: 0; }
+.drafts-blocked h1 { font-size: 24px; line-height: 1.25; }
+.drafts-blocked dl { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--draft-border); border-radius: var(--draft-radius); background: var(--draft-surface); }
+.drafts-blocked dt { color: var(--draft-muted); font-size: 13px; }
+.drafts-blocked dd { overflow-wrap: anywhere; }
+.drafts-blocked a { justify-self: start; color: var(--draft-focus); }
+.drafts-toast { position: fixed; left: 50%; bottom: 20px; z-index: calc(var(--draft-z) + 1); translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: var(--draft-radius); background: var(--draft-text); color: var(--draft-bg); font: 14px/1.45 var(--draft-font); }
+.drafts-toast:empty { display: none; }
+
+@container drafts (max-width: 620px) {
+  .drafts-page { padding: 22px 16px 80px; }
+  .drafts-head button { width: 100%; }
+  .drafts-tools select { flex: 1 1 100%; }
+  .drafts-folder { padding-left: calc(4px + var(--d) * 14px); }
+  .drafts-row { grid-template-columns: 16px minmax(0, 1fr) auto; gap: 6px 10px; padding-left: calc(12px + var(--d) * 14px); }
+  .drafts-row .drafts-label { grid-column: 2; grid-row: 2; justify-self: start; }
+  .drafts-row .drafts-settings { grid-column: 3; grid-row: 1; }
+  .drafts-row time { display: none; }
+}
+@media (pointer: coarse) { .drafts-tools :is(input, select), .drafts-field :is(input, select, textarea) { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .drafts-fold .is-chevron { transition: none; } }
+
+/* =====================================================================
+   3. DEMONSTRAÇÃO
+   Daqui em diante, tudo serve só para a demonstração.
+   ===================================================================== */
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; margin: 0; background: var(--draft-bg); color: var(--draft-text); font: 15px/1.5 var(--draft-font); }
+.demo-bar { flex: none; border-bottom: 1px solid var(--draft-border); background: var(--draft-hover); font-size: 13px; }
+.demo-bar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; max-width: 1280px; margin-inline: auto; padding: 10px 36px; }
+.demo-bar label { display: inline-flex; align-items: center; gap: 7px; }
+.demo-bar label:has(:disabled) { opacity: 0.55; }
+.demo-bar input { margin: 0; accent-color: var(--draft-focus); }
+.demo-bar select { max-width: 100%; padding: 3px 6px; border: 1px solid var(--draft-field); border-radius: 6px; background: var(--draft-surface); color: inherit; font: inherit; }
+#stage { flex: 1; min-height: 0; overflow: auto; }
+#stage:has(.drafts-viewer) { overflow: hidden; }
+.demo-page { display: grid; gap: 14px; max-width: 760px; margin: 48px auto; padding-inline: 44px; }
+.demo-page :is(h1, p) { margin: 0; }
+.demo-page h1 { font-size: 26px; line-height: 1.2; }
+.demo-page a { justify-self: start; color: var(--draft-focus); }
+.demo-page button { justify-self: start; min-height: 40px; padding: 7px 16px; border: 0; border-radius: 8px; background: var(--draft-focus); color: var(--draft-on-focus); font: inherit; font-weight: 600; cursor: pointer; }
+/* DevTools simplificado, só para mostrar como os dois se conectam. */
+.demo-devtools { position: fixed; right: 0; bottom: 20vh; z-index: 30; display: flex; align-items: flex-end; font: 14px/20px system-ui, sans-serif; color: var(--draft-text); }
+.demo-devtools > button { width: 32px; height: 24px; padding: 0; border: 1px solid var(--draft-border); border-right: 0; border-radius: 6px 0 0 6px; background: var(--draft-surface); color: var(--draft-muted); font: 12px/1 ui-monospace, Menlo, monospace; opacity: 0.5; cursor: pointer; }
+.demo-devtools > button:focus-visible, .demo-devtools.is-open > button { opacity: 1; }
+.demo-devtools nav { display: none; gap: 2px; width: min(224px, calc(100vw - 48px)); padding: 12px 6px 6px; border: 1px solid var(--draft-border); border-right: 0; border-radius: 8px 0 0 0; background: var(--draft-surface); }
+.demo-devtools.is-open nav { display: grid; }
+.demo-devtools strong { padding: 0 6px 6px; font-weight: 600; }
+.demo-devtools a { padding: 6px; border-radius: 4px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.demo-devtools a:hover { background: var(--draft-hover); }
+.demo-devtools a:focus-visible, .demo-devtools button:focus-visible { outline: 2px solid var(--draft-focus); outline-offset: -2px; }
+.demo-devtools .is-page { border-top: 1px solid var(--draft-border); border-radius: 0; font: 12px/20px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<div class="demo-bar" role="group" aria-label="Controles da demonstração">
+  <div>
+    <strong>Controles da demonstração</strong>
+    <label><input type="checkbox" id="demo-local" checked> Ambiente local</label>
+    <label><input type="checkbox" id="demo-login" checked> Projeto com login</label>
+    <label><input type="checkbox" id="demo-auth" checked> Usuário autenticado</label>
+    <label><input type="checkbox" id="demo-devtools" checked> Com DevTools</label>
+    <label>Acesso
+      <select id="demo-access"><option value="local">Nesta máquina</option><option value="remote">Túnel ou outro aparelho</option></select>
+    </label>
+    <label>Índice
+      <select id="demo-index"><option value="ok">Correto</option><option value="broken">Com erro</option></select>
+    </label>
+    <label>Tema
+      <select id="demo-theme"><option value="">Sistema</option><option value="light">Claro</option><option value="dark">Escuro</option></select>
+    </label>
+    <label>Variações de Pedidos
+      <select id="demo-variations"><option>3</option><option>5</option><option>8</option></select>
+    </label>
+  </div>
+</div>
+
+<div id="stage"></div>
+<div id="draft-root"></div>
+<div id="devtools-root"></div>
+<div class="drafts-toast" id="toast" role="status"></div>
+
+<!-- Página do rascunho. Ela abre no iframe, sem acesso a esta página, à rede ou a dados salvos. -->
+<template id="draft-document">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<style>
+/* Estilos próprios do rascunho. Em um projeto real, eles são cópias dentro de clone/. */
+:root { color-scheme: light; --paper: #ffffff; --ink: #21201c; --soft: #f4f1e8; --line: #ddd7c8; --quiet: #6b665a; --brand: #8a3b12; --on-brand: #ffffff; }
+:root[data-theme="dark"] { color-scheme: dark; --paper: #1b1a17; --ink: #f2eee4; --soft: #282620; --line: #403c33; --quiet: #b3ac9c; --brand: #f0a577; --on-brand: #2c1206; }
+* { box-sizing: border-box; }
+body { display: flex; flex-direction: column; min-height: 100vh; margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 Georgia, "Times New Roman", serif; }
+h1, p, ul { margin: 0; padding: 0; }
+h1 { font-size: 28px; line-height: 1.2; }
+a { color: var(--brand); }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+nav strong { margin-right: auto; }
+header, footer { padding: 16px 44px; background: var(--soft); }
+footer { margin-top: auto; color: var(--quiet); font-size: 14px; }
+main { display: grid; align-content: start; gap: 20px; width: 100%; max-width: 900px; margin-inline: auto; padding: 32px 44px 72px; }
+body[data-layout="sidebar"] { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: stretch; }
+aside { padding: 24px 20px 24px 44px; background: var(--soft); }
+aside nav { display: grid; gap: 12px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+button { min-height: 38px; padding: 6px 14px; border: 1px solid var(--brand); border-radius: 4px; background: transparent; color: var(--brand); font: inherit; cursor: pointer; }
+button.main { background: var(--brand); color: var(--on-brand); }
+.content { display: grid; gap: 20px; }
+.rows { display: grid; align-content: start; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 13px 4px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
+.row:hover { background: var(--soft); }
+.summary { display: grid; align-content: start; gap: 2px; padding: 16px; border-radius: 6px; background: var(--soft); font-variant-numeric: tabular-nums; }
+.box { display: grid; gap: 6px; padding: 28px 20px; border: 1px dashed var(--line); border-radius: 6px; }
+.loading { height: 46px; margin-bottom: 8px; border-radius: 6px; background: var(--soft); }
+.quiet { color: var(--quiet); }
+body:is([data-variation="cards"], [data-variation="bordered"]) .rows { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+body:is([data-variation="cards"], [data-variation="bordered"]) .row { display: grid; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+body[data-variation="bordered"] .row { border: 2px solid var(--brand); }
+body[data-variation="summary"] .content { grid-template-columns: minmax(0, 1fr) 210px; }
+body[data-variation="compact"] .row { padding-block: 5px; font-size: 14px; }
+body[data-variation="striped"] .row:nth-child(odd) { background: var(--soft); }
+body[data-variation="total"] .row strong { color: var(--brand); font-size: 19px; }
+body[data-variation="plain"] .row { border: 0; }
+@media (max-width: 600px) {
+  body[data-layout="sidebar"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  aside { padding-block: 16px; }
+  aside nav { display: flex; }
+  body[data-variation="summary"] .content { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+<script>
+/* draft.tsx: só recebe as opções e monta a página. Não importa nada da ferramenta. */
+const Draft = {
+  render(values, info) {
+    const el = (tag, attrs = {}, ...children) => {
+      const node = document.createElement(tag);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+      node.append(...children);
+      return node;
+    };
+    const money = (value) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const link = (href, text) => el("a", { href }, text);
+    const menu = () => el("nav", { "aria-label": "Menu principal" }, el("strong", {}, "Loja de exemplo"), link("/", "Início"), link("/pedidos", "Pedidos"), link("/perfil", "Perfil"));
+    const customer = (i) => "Cliente " + String.fromCharCode(65 + i);
+    const main = el("main");
+    document.documentElement.dataset.theme = values.theme;
+    document.body.dataset.layout = values.layout || "";
+    document.body.dataset.variation = values.variation || "";
+
+    if (info.kind === "orders") {
+      const totals = { default: 4, admin: 4, many: 14, one: 1 };
+      const orders = Array.from({ length: totals[values.data] || 0 }, (_, i) => ({ id: 1042 - i, total: 1280 - i * 80.5 }));
+      const actions = el("div", { class: "actions" }, el("button", { "data-read": "/api/frete" }, "Calcular frete"));
+      if (values.data === "admin") actions.append(el("button", { class: "main", "data-action": "" }, "Novo pedido"));
+      let rows = orders.map((order, i) => el("a", { class: "row", href: "/pedidos/" + order.id }, el("span", {}, order.id + ", " + customer(i)), el("strong", {}, money(order.total))));
+      if (values.data === "empty") rows = [el("div", { class: "box" }, "Nenhum pedido ainda.")];
+      if (values.data === "error") rows = [el("div", { class: "box" }, "Não foi possível carregar os pedidos. Tente de novo.")];
+      if (values.data === "loading") rows = [0, 1, 2].map(() => el("div", { class: "loading" }));
+      const summary = el("div", { class: "summary" }, el("span", {}, "Pedidos: " + orders.length), el("strong", {}, money(orders.reduce((sum, order) => sum + order.total, 0))));
+      main.append(el("div", { class: "top" }, el("h1", {}, "Pedidos"), actions), el("div", { class: "content" }, el("div", { class: "rows" }, ...rows), summary), link("/politica-de-entrega", "Política de entrega"));
+    } else if (info.kind === "order") {
+      const status = { preparing: "Em separação", delivered: "Entregue" }[values.data];
+      main.append(link("/pedidos", "Voltar aos pedidos"), el("h1", {}, "Pedido " + info.param));
+      if (status) {
+        main.append(el("div", { class: "rows" }, el("div", { class: "row" }, el("span", {}, "Situação"), el("strong", {}, status)), el("div", { class: "row" }, el("span", {}, "Total"), el("strong", {}, money(1280)))),
+          el("div", { class: "actions" }, el("button", { class: "main", "data-action": "" }, "Salvar observação")));
+      } else {
+        main.append(el("div", { class: "box" }, "Não foi possível carregar o pedido."));
+      }
+    } else {
+      main.append(el("h1", {}, info.title), el("p", { class: "quiet" }, info.desc), el("div", { class: "box" }, "Conteúdo simples, só para completar o exemplo."));
+    }
+
+    const shell = values.layout === "sidebar" ? [el("aside", {}, menu()), main] : [el("header", {}, menu()), main];
+    if (values.layout === "header-footer") shell.push(el("footer", {}, "Dados fictícios"));
+    document.body.replaceChildren(...(values.layout ? shell : [main]));
+  }
+};
+</script>
+<script>
+/* Carregador da ferramenta: entrega as opções, simula as ações e avisa o que aconteceu.
+   Ele nunca envia o conteúdo da página nem o que foi digitado. */
+(() => {
+  const info = JSON.parse(document.documentElement.dataset.info);
+  // Busca e âncora podem conter dados. Por isso, só o caminho é enviado.
+  const onlyPath = (address) => address.split(/[?#]/)[0];
+  // Este iframe não tem uma origem própria, por isso usa "*". Em um projeto real, informe o endereço exato.
+  const send = (message) => parent.postMessage({ from: "draft", ...message }, "*");
+  addEventListener("message", (event) => {
+    if (event.source !== parent || event.data?.from !== "drafts" || event.data.type !== "options") return;
+    Draft.render(event.data.values, info);
+  });
+  // O mouse pode vir direto do painel, e a página pode não perceber que ele saiu. Aqui vai só o aviso, sem a posição.
+  let lastHover = 0;
+  addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse" || event.timeStamp - lastHover < 100) return;
+    lastHover = event.timeStamp;
+    send({ type: "interaction", kind: "hover" });
+  }, true);
+  addEventListener("pointerdown", () => send({ type: "interaction", kind: "pointer" }), true);
+  addEventListener("focusin", () => send({ type: "interaction", kind: "focus" }), true);
+  addEventListener("keydown", (event) => { if (event.key === "Escape") send({ type: "interaction", kind: "escape" }); }, true);
+  addEventListener("submit", (event) => { event.preventDefault(); send({ type: "action" }); }, true);
+  addEventListener("click", (event) => {
+    const target = event.target.closest("a[href], [data-action], [data-read]");
+    if (!target) return;
+    event.preventDefault();
+    if (target.matches("a")) send({ type: "navigate", path: onlyPath(target.getAttribute("href")) });
+    else if (target.dataset.read) send({ type: "missing-data", path: onlyPath(target.dataset.read) });
+    else send({ type: "action" });
+  }, true);
+  send({ type: "ready" });
+})();
+</script>
+</template>
+
+<script>
+/* =====================================================================
+   1. PAINEL DO RASCUNHO
+   Fica em cima, na lateral esquerda. Abre com clique e fecha ao sair dele.
+   ===================================================================== */
+const DRAFT_PANEL = {
+  title: "Configuração do rascunho",
+  toggleLabel: "Abrir ou fechar a configuração do rascunho",
+  helpersLabel: "Auxiliares",
+  linksLabel: "Links do rascunho",
+  slots: 5,                // altura fixa das listas, em itens
+  closeDelay: 200,
+  readyDelay: 320,         // igual a --draft-open
+  emptyText: "Nenhuma opção encontrada",
+  noOptionsText: "Sem opções neste rascunho",
+  groups: [
+    { id: "device", type: "icons", label: "Dispositivo", options: [
+      { value: "desktop", label: "Computador", icon: "M3 5h18v11H3zM9 20h6M12 16v4", minWidth: 768 },
+      { value: "mobile", label: "Celular", icon: "M7 3h10v18H7zM11 18h2" }
+    ] },
+    { id: "theme", type: "icons", label: "Tema", options: [
+      { value: "light", label: "Claro", icon: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M19 5l-1 1M6 18l-1 1" },
+      { value: "dark", label: "Escuro", icon: "M20 14a8 8 0 1 1-10-10 7 7 0 0 0 10 10z" }
+    ] },
+    { id: "layout", type: "combobox", label: "Layout" },
+    { id: "data", type: "combobox", label: "Dados" },
+    { id: "variation", type: "list", label: "Variações" }
+  ],
+  // Opcional: cada projeto define os auxiliares de que precisa. Estes são só exemplos.
+  helpers: [
+    { id: "toast", label: "Emitir toast", icon: "M3 8h18v8H3zM7 12h6M17 12h.01" },
+    { id: "reset", label: "Restaurar opções", icon: "M5 5v5h5M5.6 15a7.5 7.5 0 1 0 .8-7.2L5 10" }
+  ]
+};
+
+/*
+ * options: as opções deste rascunho, por grupo (layout, data, variation).
+ * conflicts: combinações que não fazem sentido, com o motivo.
+ * state: get(grupo) e set(grupo, valor) leem e salvam as escolhas.
+ * links: lista e página oficial. Use null quando o projeto tiver o DevTools.
+ */
+function mountDraftPanel(root, config, { options = {}, conflicts = [], state, links, helpers, onChange, notify }) {
+  const controller = new AbortController();
+  const on = (target, type, handler, capture) => target.addEventListener(type, handler, { signal: controller.signal, capture: Boolean(capture) });
+  const make = (tag, attrs, ...children) => {
+    const el = document.createElement(tag);
+    Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value));
+    el.append(...children);
+    return el;
+  };
+  // Ignora maiúsculas e acentos na busca.
+  const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const icon = (path) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+  const groups = config.groups.map((group) => ({ ...group, options: group.options || options[group.id] || [] }));
+  const updates = [];
+  const resets = [];
+  let timer = 0;
+  let readyTimer = 0;
+  let usingKeyboard = false;
+
+  const panel = make("aside", { class: "draft-panel", id: "draft-panel", "aria-label": config.title });
+  panel.style.setProperty("--draft-slots", config.slots);
+  const tab = make("button", { class: "draft-tab", id: "draft-tab", type: "button", "aria-label": config.toggleLabel, "aria-expanded": "false", "aria-controls": "draft-box" });
+  tab.innerHTML = icon("M4 8h8M18 8h2M4 16h2M12 16h8M15 5v6M9 13v6");
+  const box = make("div", { class: "draft-box", id: "draft-box" }, make("p", { class: "draft-title", style: "--i:0" }, config.title));
+  panel.append(tab, box);
+
+  // Uma opção com minWidth só existe quando a tela tem essa largura. A escolha anterior fica guardada.
+  const fits = (option) => !option.minWidth || matchMedia("(min-width: " + option.minWidth + "px)").matches;
+  const conflictIn = (values) => conflicts.find((rule) => Object.entries(rule.when).every(([id, value]) => values[id] === value));
+  // Usa as escolhas salvas. Se uma delas não existir ou não combinar, usa a primeira opção válida.
+  function resolve() {
+    const values = {};
+    groups.forEach((group) => {
+      const available = group.options.filter((option) => fits(option) && !conflictIn({ ...values, [group.id]: option.value }));
+      const saved = state.get(group.id);
+      values[group.id] = (available.find((option) => option.value === saved) || available[0])?.value;
+    });
+    return values;
+  }
+  const current = (group) => resolve()[group.id];
+  // O motivo pelo qual uma opção não combina com as outras escolhas.
+  const blocked = (group, option) => conflictIn({ ...resolve(), [group.id]: option.value })?.reason || "";
+  function refresh() {
+    updates.forEach((update) => update());
+    onChange(resolve());
+  }
+  function choose(group, option) {
+    const reason = blocked(group, option);
+    if (reason) { notify(reason); return false; }
+    state.set(group.id, option.value);
+    refresh();
+    return true;
+  }
+  groups.flatMap((group) => group.options).filter((option) => option.minWidth).forEach((option) => {
+    on(matchMedia("(min-width: " + option.minWidth + "px)"), "change", refresh);
+  });
+
+  function addButtons(group, container, useIcons) {
+    group.options.forEach((option) => {
+      const button = make("button", { type: "button", "data-value": option.value });
+      if (useIcons) {
+        button.innerHTML = icon(option.icon);
+        button.setAttribute("aria-label", option.label);
+      } else {
+        button.textContent = option.label;
+      }
+      on(button, "click", () => choose(group, option));
+      const slot = make("div", { class: "draft-slot", "aria-hidden": "true" });
+      updates.push(() => {
+        const reason = blocked(group, option);
+        button.setAttribute("aria-pressed", String(current(group) === option.value));
+        button.setAttribute("aria-disabled", String(Boolean(reason)));
+        button.title = reason ? option.label + ". " + reason : option.label;
+        button.setAttribute("aria-description", reason);
+        button.hidden = !fits(option);
+        slot.hidden = fits(option);
+      });
+      container.append(button, slot);
+    });
+  }
+
+  function addCombobox(group, container, labelId) {
+    const listId = "draft-options-" + group.id;
+    const input = make("input", { id: "draft-input-" + group.id, type: "text", role: "combobox", autocomplete: "off", spellcheck: "false", "aria-labelledby": labelId, "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": listId });
+    const list = make("ul", { id: listId, role: "listbox", "aria-labelledby": labelId });
+    const status = make("p", { role: "status" });
+    const popup = make("div", { class: "draft-popup" }, list, status);
+    popup.hidden = true;
+    container.append(make("div", { class: "draft-combo" }, input, popup));
+    if (!group.options.length) {
+      input.disabled = true;
+      input.value = config.noOptionsText;
+      return;
+    }
+    let matches = [];
+    let active = -1;
+
+    function paint() {
+      [...list.children].forEach((item, index) => item.classList.toggle("is-active", index === active));
+      const item = list.children[active];
+      if (!item) { input.removeAttribute("aria-activedescendant"); return; }
+      input.setAttribute("aria-activedescendant", item.id);
+      if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop;
+      const bottom = item.offsetTop + item.offsetHeight - list.clientHeight;
+      if (bottom > list.scrollTop) list.scrollTop = bottom;
+    }
+    function reset() {
+      popup.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+      input.value = group.options.find((option) => option.value === current(group))?.label || "";
+    }
+    function pick(option) { if (choose(group, option)) reset(); }
+    function show(query) {
+      matches = group.options.filter((option) => fits(option) && plain(option.label).includes(plain(query)));
+      list.replaceChildren(...matches.map((option) => {
+        const reason = blocked(group, option);
+        const item = make("li", { id: listId + "-" + option.value, role: "option", title: reason ? option.label + ". " + reason : option.label, "aria-selected": String(option.value === current(group)), "aria-disabled": String(Boolean(reason)), "aria-description": reason }, option.label);
+        item.addEventListener("click", () => pick(option));
+        return item;
+      }));
+      status.textContent = matches.length ? "" : config.emptyText;
+      popup.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      active = query ? Math.min(0, matches.length - 1) : matches.findIndex((option) => option.value === current(group));
+      paint();
+    }
+
+    on(input, "click", () => { if (popup.hidden) { show(""); input.select(); } });
+    on(input, "input", () => show(input.value));
+    on(input, "blur", reset);
+    // Mantém o foco no campo enquanto a pessoa clica ou rola a lista.
+    on(popup, "pointerdown", (event) => event.preventDefault());
+    on(popup, "mousedown", (event) => event.preventDefault());
+    on(input, "keydown", (event) => {
+      if (event.isComposing) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (popup.hidden) { show(""); return; }
+        if (!matches.length) return;
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        active = active < 0 ? (step > 0 ? 0 : matches.length - 1) : (active + step + matches.length) % matches.length;
+        paint();
+      } else if (event.key === "Enter" && !popup.hidden) {
+        event.preventDefault();
+        if (matches[active]) pick(matches[active]);
+      } else if (event.key === "Escape" && !popup.hidden) {
+        // O primeiro Esc fecha só a lista. O segundo fecha o painel.
+        event.stopPropagation();
+        reset();
+      }
+    });
+    updates.push(() => { if (popup.hidden) reset(); });
+    resets.push(reset);
+  }
+
+  groups.forEach((group, index) => {
+    const labelId = "draft-label-" + group.id;
+    const label = make("span", { class: "draft-label" }, make("span", { id: labelId }, group.label));
+    const section = make("div", { class: "draft-group", style: "--i:" + (index + 1), role: "group", "aria-labelledby": labelId, "data-group": group.id }, label);
+    if (group.type !== "icons") section.classList.add("draft-wide");
+    if (group.type === "combobox") {
+      addCombobox(group, section, labelId);
+    } else if (group.type === "list") {
+      const list = make("div", { class: "draft-list" });
+      label.append(make("span", {}, String(group.options.length)));
+      addButtons(group, list, false);
+      for (let i = group.options.length; i < config.slots; i += 1) list.append(make("div", { class: "draft-slot", "aria-hidden": "true" }));
+      section.append(list);
+    } else {
+      const icons = make("div", { class: "draft-icons" });
+      addButtons(group, icons, true);
+      section.append(icons);
+    }
+    box.append(section);
+  });
+
+  // Sem o DevTools, os links ficam aqui. Se faltar a página oficial, um espaço cinza ocupa o lugar dela.
+  if (links) {
+    const row = make("nav", { class: "draft-links draft-wide", style: "--i:" + (groups.length + 1), "aria-label": config.linksLabel });
+    const list = make("a", { href: links.list.href }, make("span", {}, links.list.label));
+    list.insertAdjacentHTML("afterbegin", icon("M19 12H5M11 6l-6 6 6 6"));
+    row.append(list);
+    if (links.official) {
+      const official = make("a", { href: links.official.href, title: links.official.title, "aria-label": links.official.title }, make("span", {}, links.official.label));
+      official.insertAdjacentHTML("beforeend", icon("M7 17 17 7M9 7h8v8"));
+      row.append(official);
+    } else {
+      row.append(make("div", { class: "draft-slot", "aria-hidden": "true" }));
+    }
+    box.append(row);
+  }
+
+  const helperBox = make("div", { class: "draft-helpers draft-wide", style: "--i:" + (groups.length + 2), role: "group", "aria-label": config.helpersLabel });
+  config.helpers.forEach((helper) => {
+    const button = make("button", { type: "button", title: helper.label, "aria-label": helper.label, "data-helper": helper.id });
+    button.innerHTML = icon(helper.icon);
+    on(button, "click", () => { helpers[helper.id](); refresh(); });
+    helperBox.append(button);
+  });
+  if (config.helpers.length) box.append(helperBox);
+
+  const isOpen = () => panel.classList.contains("is-open");
+  function setOpen(value) {
+    clearTimeout(timer);
+    timer = 0;
+    clearTimeout(readyTimer);
+    if (value && !isOpen()) document.dispatchEvent(new CustomEvent("drafts:open"));
+    panel.classList.remove("is-ready");
+    panel.classList.toggle("is-open", value);
+    tab.setAttribute("aria-expanded", String(value));
+    if (!value) {
+      resets.forEach((reset) => reset());
+      if (box.contains(document.activeElement)) document.activeElement.blur();
+      return;
+    }
+    // O ícone se desloca ao abrir. As opções só aceitam clique quando a abertura termina.
+    readyTimer = setTimeout(() => panel.classList.add("is-ready"), config.readyDelay);
+    box.querySelectorAll(".draft-list").forEach((list) => {
+      const selected = list.querySelector('[aria-pressed="true"]');
+      if (selected) list.scrollTop = selected.offsetTop + selected.offsetHeight - list.clientHeight;
+    });
+  }
+
+  on(tab, "click", () => setOpen(!isOpen()));
+  // Guarda a última ação. Um campo de texto tem :focus-visible até com clique do mouse.
+  on(document, "keydown", (event) => {
+    if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key !== "Shift") usingKeyboard = true;
+  }, true);
+  on(document, "pointerdown", () => { usingKeyboard = false; }, true);
+  // Mouse: fecha ao sair. Continua aberto se a última ação foi no teclado e o foco está no painel.
+  let lastMove = 0;
+  function stay() { clearTimeout(timer); timer = 0; lastMove = performance.now(); }
+  function leave() {
+    if (!isOpen() || timer) return;
+    timer = setTimeout(() => { timer = 0; if (!usingKeyboard || !panel.contains(document.activeElement)) setOpen(false); }, config.closeDelay);
+  }
+  on(panel, "pointerenter", stay);
+  on(panel, "pointermove", stay);
+  on(panel, "pointerleave", (event) => { if (event.pointerType === "mouse") leave(); });
+  // Clique ou toque fora, foco em outro lugar, Esc ou abertura do DevTools também fecham.
+  on(document, "pointerdown", (event) => { if (isOpen() && !panel.contains(event.target)) setOpen(false); });
+  on(panel, "focusout", (event) => { if (isOpen() && event.relatedTarget && !panel.contains(event.relatedTarget)) setOpen(false); });
+  on(document, "keydown", (event) => {
+    if (event.key !== "Escape" || !isOpen()) return;
+    const hadFocus = panel.contains(document.activeElement);
+    setOpen(false);
+    if (hadFocus) tab.focus();
+  });
+  on(document, "devtools:open", () => setOpen(false));
+  // A página não percebe o mouse, cliques, Esc nem foco dentro do iframe. O carregador avisa.
+  // Com o mouse, vale a mesma espera de sair do painel. Um aviso que chegar atrasado é ignorado.
+  on(document, "drafts:interaction", (event) => {
+    if (event.detail.kind !== "hover") { if (isOpen()) setOpen(false); }
+    else if (performance.now() - lastMove > 50) leave();
+  });
+
+  refresh();
+  root.replaceChildren(panel);
+  return { refresh, unmount() { clearTimeout(timer); clearTimeout(readyTimer); controller.abort(); panel.remove(); } };
+}
+
+/* =====================================================================
+   2. LISTA E VISUALIZAÇÃO
+   Em um projeto real, quem lê e grava meta.json, _index.json e as pastas é
+   o servidor dos rascunhos. Aqui, tudo muda só na memória da página.
+   ===================================================================== */
+const STATUS = {
+  "in-progress": "Em andamento", "in-review": "Em revisão", approved: "Aprovado",
+  implemented: "Implementado", discarded: "Descartado"
+};
+const MAX_DEPTH = 3;
+const DRAFTS_BASE = "/dev/drafts";
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const storage = {
+  get(key) { try { return JSON.parse(localStorage.getItem("drafts-example:" + key)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem("drafts-example:" + key, JSON.stringify(value)); } catch { /* Vale só enquanto a página está aberta. */ } }
+};
+
+/* Endereços: rota da página ou, quando preciso, nome da pasta. */
+function createAddresses(drafts) {
+  const sameRoute = (route) => Object.keys(drafts).filter((slug) => route && drafts[slug].route === route);
+  const byFolder = (slug) => !drafts[slug].route || drafts[slug].route === "/" || sameRoute(drafts[slug].route).length > 1;
+  const pattern = (route) => new RegExp("^" + route.split(/\{[^}]+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([^/]+)") + "$");
+  return {
+    sameRoute,
+    of: (slug, path) => DRAFTS_BASE + (byFolder(slug) ? "/" + slug : path || drafts[slug].route.replace(/\{[^}]+\}/g, "1")),
+    /* Uma rota exata vem antes do nome da pasta, e uma rota com parâmetro vem por último. */
+    find(path) {
+      const slugs = Object.keys(drafts);
+      const exact = slugs.find((slug) => !byFolder(slug) && drafts[slug].route === path);
+      if (exact) return { slug: exact };
+      const folder = path.slice(1);
+      if (drafts[folder] && byFolder(folder)) return { slug: folder };
+      if (sameRoute(path).length > 1) return { repeated: sameRoute(path) };
+      for (const slug of slugs) {
+        const match = !byFolder(slug) && drafts[slug].route.includes("{") && path.match(pattern(drafts[slug].route));
+        if (match) return { slug, param: match[1] };
+      }
+      return null;
+    },
+    /* Encontra o rascunho de uma página oficial. A página inicial usa o nome da pasta. */
+    forPage(path) {
+      if (sameRoute(path).length > 1) return { repeated: sameRoute(path) };
+      if (path === "/") { const home = sameRoute("/")[0]; return home ? { slug: home } : null; }
+      const found = this.find(path);
+      return found?.slug && drafts[found.slug].route ? found : null;
+    },
+    /* O nome da pasta não pode repetir o endereço de outro rascunho. */
+    taken: (slug) => Boolean(drafts[slug]) || Object.values(drafts).some((draft) => draft.route === "/" + slug)
+  };
+}
+
+function mountDraftsList(root, store, { hub, notify, hrefFor }) {
+  const controller = new AbortController();
+  const on = (target, type, handler, capture) => target.addEventListener(type, handler, { signal: controller.signal, capture: Boolean(capture) });
+  const { drafts, index } = store;
+  const addresses = createAddresses(drafts);
+  const view = { q: "", filter: "", closed: new Set(storage.get("closed") || []), warningsOpen: false };
+  const ICONS = {
+    chevron: '<path d="m9 6 6 6-6 6"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'
+  };
+  const icon = (name, cls = "") => `<svg class="${cls}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  const plural = (n) => `${n} ${n === 1 ? "rascunho" : "rascunhos"}`;
+  const brokenText = "Corrija o _index.json para mudar a organização ou apagar rascunhos.";
+
+  root.innerHTML = `<div class="drafts"><main class="drafts-page">
+    ${hub ? `<a class="drafts-back" href="${esc(hub)}">← Desenvolvimento</a>` : ""}
+    <div class="drafts-head"><div><h1>Rascunhos</h1><p data-part="total"></p></div>
+      <button class="drafts-btn" type="button" data-new data-key="new">Novo rascunho</button></div>
+    <div class="drafts-tools"><div class="drafts-search">${icon("search")}<input type="search" data-part="q" aria-label="Buscar rascunhos" placeholder="Buscar por nome, rota ou descrição" autocomplete="off"></div>
+      <select data-part="filter" aria-label="Filtrar por etiqueta"><option value="">Todas as etiquetas</option>${Object.entries(STATUS).map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select></div>
+    <div data-part="warnings"></div><div data-part="list"></div>
+  </main></div><dialog class="drafts-dialog" aria-labelledby="drafts-dialog-title"></dialog>`;
+  const part = (name) => root.querySelector(`[data-part="${name}"]`);
+  const dialog = root.querySelector("dialog");
+
+  /* ---------- Índice ---------- */
+  const groupsIn = () => (store.broken ? [] : index.groups);
+  function walk(list = groupsIn(), parent = null, depth = 1, out = []) {
+    for (const item of list) { out.push({ item, parent, depth }); walk(item.groups, item, depth + 1, out); }
+    return out;
+  }
+  const entry = (id) => walk().find(({ item }) => item.id === id);
+  function pathOf(id) {
+    const names = [];
+    for (let found = entry(id); found; found = found.parent && entry(found.parent.id)) names.unshift(found.item.name);
+    return names;
+  }
+  const heightOf = (item) => 1 + Math.max(0, ...item.groups.map(heightOf));
+  const groupOf = (slug) => walk().find(({ item }) => item.drafts.includes(slug))?.item ?? null;
+  const listed = () => new Set(walk().flatMap(({ item }) => item.drafts));
+  const byTitle = (a, b) => drafts[a].title.localeCompare(drafts[b].title, "pt-BR");
+  /* Primeiro os da raiz que estão no índice, na ordem dele. Depois, os que não estão no índice. */
+  function atRoot() {
+    const grouped = listed();
+    const ordered = store.broken ? [] : index.root.filter((slug) => drafts[slug] && !grouped.has(slug));
+    return [...ordered, ...Object.keys(drafts).filter((slug) => !grouped.has(slug) && !ordered.includes(slug)).sort(byTitle)];
+  }
+  function unlist(slug) {
+    walk().forEach(({ item }) => { item.drafts = item.drafts.filter((other) => other !== slug); });
+    index.root = index.root.filter((other) => other !== slug);
+  }
+  function insertAt(list, slug, position) {
+    const real = list.filter((item) => drafts[item]);
+    const before = position ? real[Number(position) - 1] : undefined;
+    if (before) list.splice(list.indexOf(before), 0, slug); else list.push(slug);
+  }
+  function ensureGroup(names) {
+    let list = index.groups, found = null;
+    for (const name of names) {
+      found = list.find((item) => plain(item.name) === plain(name));
+      if (!found) { found = { id: "g" + Date.now() + Math.random(), name, drafts: [], groups: [] }; list.push(found); }
+      list = found.groups;
+    }
+    return found;
+  }
+  function place(slug, names, position) {
+    unlist(slug);
+    if (names.length) return insertAt(ensureGroup(names).drafts, slug, position);
+    /* Ao organizar a raiz, a ordem mostrada na lista passa a valer no índice. */
+    index.root = [...atRoot().filter((other) => other !== slug), ...index.root.filter((other) => !drafts[other])];
+    insertAt(index.root, slug, position);
+  }
+
+  /* ---------- Lista ---------- */
+  const filtering = () => view.q.trim() !== "" || view.filter !== "";
+  function matches(slug) {
+    const draft = drafts[slug];
+    if (!draft || (view.filter && draft.status !== view.filter)) return false;
+    return plain([draft.title, draft.route, draft.desc, slug].join(" ")).includes(plain(view.q.trim()));
+  }
+  const shown = (slugs) => slugs.filter(matches);
+  const count = (item) => shown(item.drafts).length + item.groups.reduce((sum, child) => sum + count(child), 0);
+  const visible = (item) => !filtering() || count(item) > 0;
+  const keyOf = (item) => pathOf(item.id).join("/");
+  const isOpen = (item) => filtering() || !view.closed.has(keyOf(item));
+
+  function row(slug, depth) {
+    const draft = drafts[slug];
+    const [y, m, d] = draft.date.split("-").map(Number);
+    return `<li><div class="drafts-row" style="--d:${depth}">${icon("file")}
+      <div><div class="drafts-line"><a class="drafts-name" href="${esc(hrefFor(addresses.of(slug)))}" data-open="${esc(slug)}" data-key="open:${esc(slug)}">${esc(draft.title)}</a>
+        ${draft.route ? `<code>${esc(draft.route)}</code>` : "<small>Sem rota</small>"}</div>
+        ${filtering() && draft.desc ? `<p>${esc(draft.desc)}</p>` : ""}</div>
+      <span class="drafts-label" data-status="${draft.status}"><select data-status-of="${esc(slug)}" data-key="status:${esc(slug)}" aria-label="Etiqueta de ${esc(draft.title)}">${Object.entries(STATUS).map(([value, label]) => `<option value="${value}"${value === draft.status ? " selected" : ""}>${label}</option>`).join("")}</select></span>
+      <time datetime="${draft.date}">${new Date(y, m - 1, d).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" })}</time>
+      <button class="drafts-settings" type="button" data-edit="${esc(slug)}" data-key="edit:${esc(slug)}" aria-label="Configurar ${esc(draft.title)}" title="Configurar">${icon("settings")}</button>
+    </div></li>`;
+  }
+  const branch = (item, depth) => `<li class="drafts-branch">
+    <div class="drafts-folder" style="--d:${depth}">
+      <button class="drafts-fold" type="button" data-fold="${item.id}" data-key="fold:${item.id}" aria-expanded="${isOpen(item)}">${icon("chevron", "is-chevron")}${icon("folder")}<span>${esc(item.name)}</span><span class="drafts-count">${plural(count(item))}</span></button>
+      <button class="drafts-settings" type="button" data-group="${item.id}" data-key="group:${item.id}" aria-label="Configurar grupo ${esc(item.name)}" title="Configurar grupo">${icon("settings")}</button>
+    </div>
+    ${isOpen(item) ? `<ul>${shown(item.drafts).map((slug) => row(slug, depth + 1)).join("")}${item.groups.filter(visible).map((child) => branch(child, depth + 1)).join("")}
+      ${count(item) === 0 ? `<li class="drafts-empty" style="--d:${depth}">Nenhum rascunho neste grupo.</li>` : ""}</ul>` : ""}
+  </li>`;
+
+  function warnings() {
+    const out = [];
+    if (store.broken) out.push("<p><b>O _index.json tem um erro.</b> Ele não foi alterado. Todos os rascunhos estão na raiz. Corrija o arquivo para mudar a organização ou apagar rascunhos.</p>");
+    else for (const slug of [...listed(), ...index.root]) {
+      if (!drafts[slug]) out.push(`<p>O índice cita <b>${esc(slug)}</b>, mas essa pasta não existe.</p><button class="drafts-link" type="button" data-drop="${esc(slug)}">Remover do índice</button>`);
+    }
+    for (const route of new Set(Object.values(drafts).map((draft) => draft.route))) {
+      const slugs = addresses.sameRoute(route);
+      if (slugs.length > 1) out.push(`<p>${slugs.map((slug) => `<b>${esc(drafts[slug].title)}</b>`).join(" e ")} usam a rota <b>${esc(route)}</b>. Até você resolver, cada um abre pelo nome da pasta.</p><button class="drafts-link" type="button" data-find="${esc(route)}">Ver rascunhos</button>`);
+    }
+    return out;
+  }
+
+  function render(focusKey) {
+    const all = Object.keys(drafts).length;
+    const found = shown(Object.keys(drafts)).length;
+    part("total").textContent = filtering() ? `${found} de ${plural(all)}` : `${plural(all)} nesta máquina`;
+    const list = warnings();
+    part("warnings").innerHTML = list.length ? `<details class="drafts-warnings"${view.warningsOpen ? " open" : ""}><summary data-key="warnings">${list.length} ${list.length === 1 ? "aviso" : "avisos"}</summary><ul>${list.map((text) => `<li>${text}</li>`).join("")}</ul></details>` : "";
+    if (!all) part("list").innerHTML = '<div class="drafts-none"><p>Nenhum rascunho nesta máquina. Crie o primeiro em Novo rascunho.</p></div>';
+    else if (!found) part("list").innerHTML = '<div class="drafts-none"><p>Nenhum rascunho encontrado.</p><button class="drafts-btn is-plain" type="button" data-clear>Limpar busca e filtro</button></div>';
+    else part("list").innerHTML = `<ul class="drafts-tree">${groupsIn().filter(visible).map((item) => branch(item, 0)).join("")}${shown(atRoot()).map((slug) => row(slug, 0)).join("")}</ul>`;
+    if (focusKey) root.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+  }
+
+  /* ---------- Janelas ---------- */
+  let returnKey = "";
+  let waiting = false;
+  function afterClose() {
+    if (!waiting || dialog.open) return;
+    waiting = false;
+    render(returnKey);
+  }
+  function closeDialog() { dialog.close(); afterClose(); }
+  function openDialog(html, key, onSubmit) {
+    if (key) returnKey = key;
+    dialog.innerHTML = html;
+    const form = dialog.querySelector("form");
+    form.addEventListener("submit", (event) => { event.preventDefault(); onSubmit(new FormData(form), form); });
+    waiting = true;
+    if (!dialog.open) dialog.showModal();
+    dialog.querySelector("[autofocus]")?.focus();
+  }
+  on(dialog, "close", afterClose);
+  on(dialog, "click", (event) => { if (event.target === dialog || event.target.closest("[data-cancel]")) closeDialog(); });
+  const showError = (form, html) => { const box = form.querySelector(".drafts-error"); box.innerHTML = html; box.hidden = false; return null; };
+  const parsePath = (text) => text.split("/").map((name) => name.trim().replace(/\s+/g, " ")).filter(Boolean);
+  const cancel = (focus) => `<button class="drafts-btn is-plain" type="button" data-cancel${focus ? " autofocus" : ""}>Cancelar</button>`;
+
+  function fields(draft = {}, group = "", position = "") {
+    const off = store.broken ? " disabled" : "";
+    return `<div class="drafts-field"><label for="drafts-title">Título</label><input id="drafts-title" name="title" value="${esc(draft.title ?? "")}" autofocus autocomplete="off"></div>
+    <div class="drafts-field"><label for="drafts-route">Rota</label><input id="drafts-route" name="route" value="${esc(draft.route ?? "")}" placeholder="/produtos" autocomplete="off"><small>Oficial ou planejada. Sem rota, o rascunho abre pelo nome da pasta.</small></div>
+    <div class="drafts-field"><label for="drafts-desc">Descrição</label><textarea id="drafts-desc" name="desc" rows="2">${esc(draft.desc ?? "")}</textarea></div>
+    <div class="drafts-pair">
+      <div class="drafts-field"><label for="drafts-group">Grupo</label><input id="drafts-group" name="group" list="drafts-groups" value="${esc(group)}" autocomplete="off"${off}><datalist id="drafts-groups">${walk().map(({ item }) => `<option value="${esc(pathOf(item.id).join(" / "))}">`).join("")}</datalist></div>
+      <div class="drafts-field"><label for="drafts-position">Posição</label><input id="drafts-position" name="position" type="number" min="1" value="${position}"${off}></div>
+    </div>
+    <p class="drafts-note">${store.broken ? brokenText : "Escolha um grupo ou escreva um novo. Use / para criar um subgrupo, até 3 níveis. Deixe em branco para o rascunho ficar na raiz, depois das pastas. Sem posição, ele vai para o fim."}</p>
+    <p class="drafts-error" role="alert" hidden></p>`;
+  }
+  function validate(data, form, slug) {
+    const title = data.get("title").trim();
+    const route = data.get("route").trim();
+    const names = parsePath(data.get("group") || "");
+    if (!title) return showError(form, "Escreva um título.");
+    if (route && !route.startsWith("/")) return showError(form, "A rota precisa começar com /.");
+    const changed = !slug || drafts[slug].route !== route;
+    const same = changed && addresses.sameRoute(route).find((other) => other !== slug);
+    if (same) return showError(form, `A rota ${esc(route)} já tem um rascunho: <a href="${esc(hrefFor(addresses.of(same)))}">${esc(drafts[same].title)}</a>. Crie uma variação nele.`);
+    const folder = changed && route && drafts[route.slice(1)] && !drafts[route.slice(1)].route ? route.slice(1) : "";
+    if (folder && folder !== slug) return showError(form, `Esse endereço já é usado pela pasta ${esc(folder)}.`);
+    if (names.length > MAX_DEPTH) return showError(form, "Use no máximo 3 níveis de grupos.");
+    return { title, route, names, desc: data.get("desc").trim(), position: data.get("position") };
+  }
+
+  function newDialog() {
+    openDialog(`<form novalidate><h2 id="drafts-dialog-title">Novo rascunho</h2>
+      <fieldset><legend>Começar com</legend><div class="drafts-radios">
+        <label><input type="radio" name="start" value="copy" checked> Página existente</label>
+        <label><input type="radio" name="start" value="blank"> Página nova</label></div></fieldset>
+      ${fields()}
+      <div class="drafts-actions">${cancel()}<button class="drafts-btn">Continuar</button></div></form>`, "new", (data, form) => {
+      const values = validate(data, form, "");
+      if (!values) return;
+      if (data.get("start") === "copy" && !values.route) return showError(form, "Informe a rota da página que será copiada.");
+      const base = plain(values.title).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "draft";
+      const free = (name) => !addresses.taken(name) || (!drafts[name] && values.route === "/" + name);
+      let slug = base;
+      for (let n = 2; !free(slug); n += 1) slug = `${base}-${n}`;
+      const create = () => {
+        const today = new Date();
+        const date = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+        drafts[slug] = { title: values.title, route: values.route, desc: values.desc, status: "in-progress", date, planned: data.get("start") === "blank" };
+        if (!store.broken) place(slug, values.names, values.position);
+        returnKey = `open:${slug}`;
+        closeDialog();
+        notify(`Rascunho criado em ${addresses.of(slug)}.`);
+      };
+      if (data.get("start") === "blank") return create();
+      openDialog(`<form><h2 id="drafts-dialog-title">Confirmar cópia</h2>
+        <p class="drafts-note">Estes arquivos serão copiados. Os oficiais não serão alterados. A lista é um exemplo.</p>
+        <ul class="drafts-files">
+          <li><code>${esc(slug)}/clone/pages/${esc(slug)}.tsx</code><span>Só esta página usa</span></li>
+          <li><code>_shared/clone/layouts/app-layout.tsx</code><span>Já existe e é igual ao oficial</span></li>
+          <li><code>_shared/clone/components/button.tsx</code><span>Outras páginas também usam</span></li>
+        </ul>
+        <div class="drafts-actions">${cancel(true)}<button class="drafts-btn">Copiar e criar</button></div></form>`, "", create);
+    });
+  }
+
+  function editDialog(slug) {
+    const draft = drafts[slug];
+    const owner = groupOf(slug);
+    const position = (owner ? owner.drafts.filter((other) => drafts[other]) : atRoot()).indexOf(slug) + 1;
+    openDialog(`<form novalidate><h2 id="drafts-dialog-title">Configurar rascunho</h2>
+      ${fields(draft, owner ? pathOf(owner.id).join(" / ") : "", position)}
+      <div class="drafts-actions"><button class="drafts-btn is-danger is-first" type="button" data-delete="${esc(slug)}"${store.broken ? " disabled" : ""}>Apagar</button>${cancel()}<button class="drafts-btn">Salvar</button></div></form>`, `edit:${slug}`, (data, form) => {
+      const values = validate(data, form, slug);
+      if (!values) return;
+      const moved = values.names.join("/") !== (owner ? pathOf(owner.id).join("/") : "") || values.position !== String(position);
+      Object.assign(draft, { title: values.title, route: values.route, desc: values.desc });
+      if (!store.broken && moved) place(slug, values.names, values.position);
+      closeDialog();
+      notify("Alterações salvas neste exemplo.");
+    });
+  }
+
+  function deleteDialog(slug) {
+    openDialog(`<form><h2 id="drafts-dialog-title">Apagar “${esc(drafts[slug].title)}”?</h2>
+      <p>Este rascunho tem <b>2 arquivos com mudanças ainda não aplicadas</b>. Se não houver backup, a exclusão é definitiva.</p>
+      <ul class="drafts-files"><li><code>clone/pages/${esc(slug)}.tsx</code></li><li><code>clone/components/${esc(slug)}-form.tsx</code></li></ul>
+      <p class="drafts-note">As cópias de _shared/ não serão apagadas. Os arquivos acima são um exemplo.</p>
+      <div class="drafts-actions">${cancel(true)}<button class="drafts-btn is-danger">Apagar rascunho</button></div></form>`, "new", () => {
+      unlist(slug);
+      delete drafts[slug];
+      closeDialog();
+      notify("Rascunho apagado neste exemplo.");
+    });
+  }
+
+  function groupDialog(id) {
+    const { item, parent } = entry(id);
+    const siblings = parent ? parent.groups : index.groups;
+    const inside = new Set(walk([item]).map((found) => found.item.id));
+    const parents = walk().filter((found) => !inside.has(found.item.id) && found.depth + heightOf(item) <= MAX_DEPTH);
+    const isEmpty = !item.drafts.length && !item.groups.length;
+    openDialog(`<form novalidate><h2 id="drafts-dialog-title">Configurar grupo</h2>
+      <div class="drafts-field"><label for="drafts-group-name">Nome</label><input id="drafts-group-name" name="name" value="${esc(item.name)}" autofocus autocomplete="off"></div>
+      <div class="drafts-pair">
+        <div class="drafts-field"><label for="drafts-parent">Dentro de</label><select id="drafts-parent" name="parent"><option value="">Raiz da lista</option>${parents.map((found) => `<option value="${found.item.id}"${parent?.id === found.item.id ? " selected" : ""}>${esc(pathOf(found.item.id).join(" / "))}</option>`).join("")}</select></div>
+        <div class="drafts-field"><label for="drafts-position">Posição</label><input id="drafts-position" name="position" type="number" min="1" value="${siblings.indexOf(item) + 1}"></div>
+      </div>
+      <p class="drafts-note">Isso só muda a organização da lista. Nenhum arquivo é movido.</p>
+      <p class="drafts-error" role="alert" hidden></p>
+      <div class="drafts-actions">${isEmpty ? `<button class="drafts-btn is-danger is-first" type="button" data-drop-group="${id}">Remover grupo vazio</button>` : ""}${cancel()}<button class="drafts-btn">Salvar</button></div></form>`, `group:${id}`, (data, form) => {
+      const name = data.get("name").trim().replace(/\s+/g, " ");
+      if (!name) return showError(form, "Escreva um nome.");
+      if (name.includes("/")) return showError(form, "O nome não pode ter /.");
+      const target = data.get("parent") ? entry(data.get("parent")).item.groups : index.groups;
+      if (target.some((other) => other !== item && plain(other.name) === plain(name))) return showError(form, "Já existe um grupo com esse nome nesse lugar.");
+      siblings.splice(siblings.indexOf(item), 1);
+      const position = Number(data.get("position")) || target.length + 1;
+      target.splice(Math.min(position - 1, target.length), 0, item);
+      item.name = name;
+      closeDialog();
+      notify("Grupo salvo neste exemplo.");
+    });
+  }
+
+  /* ---------- Ações ---------- */
+  const clear = (text) => { part("q").value = text; view.q = text; view.filter = ""; part("filter").value = ""; render(); part("q").focus(); };
+  on(root, "click", (event) => {
+    const target = event.target.closest("button");
+    if (!target) return;
+    const data = target.dataset;
+    if ("new" in data) newDialog();
+    else if (data.edit) editDialog(data.edit);
+    else if (data.delete) deleteDialog(data.delete);
+    else if (data.group) groupDialog(data.group);
+    else if (data.dropGroup) {
+      const { item, parent } = entry(data.dropGroup);
+      const list = parent ? parent.groups : index.groups;
+      list.splice(list.indexOf(item), 1);
+      returnKey = "new";
+      closeDialog();
+    } else if (data.fold) {
+      if (filtering()) return notify("Na busca e no filtro, todas as pastas ficam abertas.");
+      const key = keyOf(entry(data.fold).item);
+      if (view.closed.has(key)) view.closed.delete(key); else view.closed.add(key);
+      storage.set("closed", [...view.closed]);
+      render(`fold:${data.fold}`);
+    } else if (data.drop) { unlist(data.drop); render("warnings"); }
+    else if (data.find) clear(data.find);
+    else if ("clear" in data) clear("");
+  });
+  on(root, "toggle", (event) => { if (event.target.matches?.(".drafts-warnings")) view.warningsOpen = event.target.open; }, true);
+  on(root, "change", (event) => {
+    const slug = event.target.dataset.statusOf;
+    if (!slug) return;
+    drafts[slug].status = event.target.value;
+    render(`status:${slug}`);
+    notify(`Etiqueta alterada para “${STATUS[drafts[slug].status]}”. Nada foi aplicado nem apagado.`);
+  });
+  on(part("q"), "input", (event) => { view.q = event.target.value; render(); });
+  on(part("filter"), "change", (event) => { view.filter = event.target.value; render(); });
+  render();
+  return () => { controller.abort(); if (dialog.open) dialog.close(); root.replaceChildren(); };
+}
+
+/* Mostra o rascunho em um iframe e troca só mensagens conhecidas com ele. */
+function mountDraftFrame(root, { title, info, source, onMessage }) {
+  const viewer = document.createElement("div");
+  const frame = document.createElement("iframe");
+  let values = null;
+  let ready = false;
+  viewer.className = "drafts-viewer";
+  frame.title = title;
+  // Sem allow-same-origin: o rascunho não acessa esta página, os cookies nem os dados salvos.
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.srcdoc = '<!doctype html><html lang="' + document.documentElement.lang + '" data-info="' + esc(JSON.stringify(info)) + '">' + source;
+  const post = () => { if (ready && values) frame.contentWindow.postMessage({ from: "drafts", type: "options", values }, "*"); };
+  function receive(event) {
+    if (event.source !== frame.contentWindow || event.data?.from !== "draft") return;
+    const { type, kind, path } = event.data;
+    if (type === "ready") { ready = true; post(); }
+    else if (type === "interaction" && ["hover", "pointer", "focus", "escape"].includes(kind)) onMessage({ type, kind });
+    else if (type === "action") onMessage({ type });
+    else if (["navigate", "missing-data"].includes(type) && typeof path === "string") onMessage({ type, path: path.slice(0, 200) });
+  }
+  addEventListener("message", receive);
+  viewer.append(frame);
+  root.replaceChildren(viewer);
+  return {
+    update(next) { values = next; viewer.dataset.device = next.device; post(); },
+    unmount() { removeEventListener("message", receive); viewer.remove(); }
+  };
+}
+
+/* =====================================================================
+   3. DEMONSTRAÇÃO
+   Os controles do topo simulam as respostas do servidor. Este arquivo não
+   tem servidor e não garante o isolamento, a porta separada nem as travas.
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+
+/* Em um projeto real, isto ficaria no meta.json de cada rascunho. */
+const DRAFTS = {
+  "pagina-inicial": { title: "Página inicial", route: "/", desc: "Três formas de destacar os produtos mais vendidos.", status: "in-review", date: "2026-11-24" },
+  "sobre": { title: "Sobre", route: "/sobre", desc: "História da loja e contatos.", status: "implemented", date: "2026-11-03" },
+  "entrar": { title: "Entrar", route: "/entrar", desc: "Acesso com e-mail e senha, com mensagens de erro.", status: "approved", date: "2026-11-20" },
+  "criar-conta": { title: "Criar conta", route: "/criar-conta", desc: "Cadastro em uma ou duas etapas.", status: "in-progress", date: "2026-11-26", planned: true },
+  "recuperar-senha": { title: "Recuperar senha", route: "/recuperar-senha", desc: "Pedido do link e confirmação do envio.", status: "in-progress", date: "2026-11-26" },
+  "pedidos": { title: "Pedidos", route: "/pedidos", desc: "Compare dispositivos, temas, layouts, dados e variações.", status: "in-review", date: "2026-11-27", kind: "orders", set: "orders" },
+  "pedido": { title: "Detalhes do pedido", route: "/pedidos/{id}", desc: "Andamento da entrega e total.", status: "in-progress", date: "2026-11-28", kind: "order", set: "orders" },
+  "perfil": { title: "Perfil", route: "/perfil", desc: "Dados pessoais e preferências.", status: "implemented", date: "2026-10-30" },
+  "perfil-novo": { title: "Perfil novo", route: "/perfil", desc: "Dados pessoais divididos em abas.", status: "in-progress", date: "2026-11-29" },
+  "admin": { title: "Visão geral", route: "/admin", desc: "Resumo do dia e atalhos mais usados.", status: "approved", date: "2026-11-22" },
+  "admin-cupons": { title: "Cupons", route: "/admin/cupons", desc: "Mostra o que acontece quando um arquivo é bloqueado.", status: "in-progress", date: "2026-11-30", planned: true, blocked: true },
+  "admin-produtos": { title: "Lista de produtos", route: "/admin/produtos", desc: "Tabela e cartões com os mesmos dados.", status: "in-review", date: "2026-11-25" },
+  "admin-produtos-novo": { title: "Novo produto", route: "/admin/produtos/novo", desc: "Cadastro por etapas, com prévia.", status: "in-progress", date: "2026-11-30" },
+  "admin-financeiro": { title: "Resumo financeiro", route: "/admin/financeiro", desc: "Entradas, saídas e saldo do mês.", status: "in-review", date: "2026-11-18" },
+  "admin-vendas": { title: "Vendas", route: "/admin/financeiro/vendas", desc: "Comparação por período e produto.", status: "in-progress", date: "2026-11-19", planned: true },
+  "admin-repasses": { title: "Repasses", route: "/admin/financeiro/repasses", desc: "Valores pagos e previstos.", status: "discarded", date: "2026-11-12", planned: true },
+  "pagina-de-erro": { title: "Página de erro", route: "", desc: "Mensagens para página não encontrada e falha.", status: "in-progress", date: "2026-11-15", plain: true },
+  "manutencao": { title: "Manutenção", route: "", desc: "Aviso temporário durante uma atualização.", status: "in-progress", date: "2026-11-16", plain: true }
+};
+/* O mesmo conteúdo do _index.json. "promocoes" não existe, e "manutencao" não está no índice. */
+let nextId = 1;
+const group = (name, drafts = [], groups = []) => ({ id: "g" + nextId++, name, drafts, groups });
+const INDEX = {
+  groups: [
+    group("Público", ["pagina-inicial", "sobre", "promocoes"], [group("Conta", ["entrar", "criar-conta", "recuperar-senha"])]),
+    group("Cliente", ["pedidos", "pedido", "perfil", "perfil-novo"]),
+    group("Administração", ["admin", "admin-cupons"], [
+      group("Produtos", ["admin-produtos", "admin-produtos-novo"]),
+      group("Financeiro", ["admin-financeiro"], [group("Relatórios", ["admin-vendas", "admin-repasses"])])
+    ])
+  ],
+  root: ["pagina-de-erro"]
+};
+const store = { drafts: DRAFTS, index: INDEX, broken: false };
+const addresses = createAddresses(DRAFTS);
+
+/* Em um projeto real, as opções ficariam em draft.tsx. */
+const LAYOUTS = [
+  { value: "header-footer", label: "Cabeçalho e rodapé" },
+  { value: "sidebar", label: "Barra lateral" },
+  { value: "header", label: "Só cabeçalho" }
+];
+const OPTIONS = {
+  orders: {
+    layout: LAYOUTS,
+    data: [
+      { value: "default", label: "Lista padrão" },
+      { value: "admin", label: "Administrador" },
+      { value: "many", label: "Muitos itens" },
+      { value: "one", label: "Um item" },
+      { value: "empty", label: "Lista vazia" },
+      { value: "loading", label: "Carregando" },
+      { value: "error", label: "Erro ao carregar" }
+    ],
+    variation: [
+      { value: "current", label: "A: Atual" },
+      { value: "cards", label: "B: Cartões" },
+      { value: "summary", label: "C: Resumo ao lado" },
+      { value: "compact", label: "D: Compacta" },
+      { value: "striped", label: "E: Linhas alternadas" },
+      { value: "total", label: "F: Destaque no total" },
+      { value: "bordered", label: "G: Bordas marcadas" },
+      { value: "plain", label: "H: Sem bordas" }
+    ]
+  },
+  order: {
+    layout: LAYOUTS,
+    data: [
+      { value: "preparing", label: "Em separação" },
+      { value: "delivered", label: "Entregue" },
+      { value: "error", label: "Erro ao carregar" }
+    ],
+    variation: [{ value: "current", label: "A: Atual" }, { value: "cards", label: "B: Cartões" }]
+  },
+  simple: { layout: LAYOUTS }
+};
+const CONFLICTS = {
+  orders: [{ when: { layout: "sidebar", variation: "summary" }, reason: "Barra lateral e Resumo ao lado não cabem juntos." }]
+};
+
+let toastTimer = 0;
+function notify(text) {
+  clearTimeout(toastTimer);
+  $("toast").textContent = text;
+  toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 4500);
+}
+/* Neste arquivo, as rotas ficam depois de #. Em um projeto real, o link usa o endereço completo, com a porta. */
+const hrefFor = (path) => "#" + path;
+function currentRoute() {
+  const [path, query = ""] = (location.hash.slice(1) || DRAFTS_BASE).split("?");
+  return { path, query: new URLSearchParams(query) };
+}
+
+/* As escolhas ficam salvas por rascunho ou conjunto. O layout vale para todos. O endereço pode mudar a tela sem salvar. */
+function createState(slug, options) {
+  const draft = DRAFTS[slug];
+  const key = "state:" + (draft.set || slug);
+  const offers = (id, value) => (options[id] || []).some((option) => option.value === value);
+  const defaultTheme = () => {
+    const chosen = document.documentElement.dataset.theme;
+    return chosen || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  };
+  function fromAddress(id) { return currentRoute().query.get("draft-" + id); }
+  function dropFromAddress(id) {
+    const { path, query } = currentRoute();
+    if (!query.has("draft-" + id)) return;
+    query.delete("draft-" + id);
+    history.replaceState(null, "", "#" + path + (query.size ? "?" + query : ""));
+  }
+  return {
+    get(id) {
+      const address = fromAddress(id);
+      if (address !== null) return address;
+      const saved = storage.get(key) || {};
+      const shared = id === "layout" ? storage.get("layout") : null;
+      if (shared && offers("layout", shared)) return shared;
+      return saved[id] ?? (id === "theme" ? defaultTheme() : undefined);
+    },
+    set(id, value) {
+      dropFromAddress(id);
+      storage.set(key, { ...storage.get(key), [id]: value });
+      if (id === "layout") storage.set("layout", value);
+    },
+    reset() {
+      ["device", "theme", "layout", "data", "variation"].forEach(dropFromAddress);
+      storage.set(key, {});
+      storage.set("layout", null);
+    }
+  };
+}
+
+/* ---------- DevTools simplificado ---------- */
+function mountDemoDevTools(root, page) {
+  const controller = new AbortController();
+  const on = (target, type, handler) => target.addEventListener(type, handler, { signal: controller.signal });
+  const box = document.createElement("aside");
+  box.className = "demo-devtools";
+  box.setAttribute("aria-label", "DevTools");
+  box.innerHTML = `<button type="button" aria-label="Abrir ou fechar o DevTools" aria-expanded="false">&lt;/&gt;</button>
+    <nav aria-label="Ferramentas de desenvolvimento"><strong>Desenvolvimento</strong><a href="#/dev">Página Inicial</a><a href="${hrefFor(DRAFTS_BASE)}">Rascunhos</a>${page ? `<a class="is-page" href="${esc(hrefFor(page.href))}" title="${esc(page.title)}" aria-label="${esc(page.title)}">${esc(page.label)} ${page.symbol}</a>` : ""}</nav>`;
+  const button = box.querySelector("button");
+  let pinned = false;
+  let timer = 0;
+  function setOpen(open) {
+    clearTimeout(timer);
+    timer = 0;
+    if (open && !box.classList.contains("is-open")) document.dispatchEvent(new CustomEvent("devtools:open"));
+    box.classList.toggle("is-open", open);
+    button.setAttribute("aria-expanded", String(open));
+    if (!open) pinned = false;
+  }
+  on(box, "pointerenter", (event) => { if (event.pointerType === "mouse") setOpen(true); });
+  function leave() {
+    if (pinned || timer || !box.classList.contains("is-open")) return;
+    timer = setTimeout(() => { timer = 0; if (!box.querySelector("nav").contains(document.activeElement)) setOpen(false); }, 200);
+  }
+  let lastMove = 0;
+  on(box, "pointermove", () => { clearTimeout(timer); timer = 0; lastMove = performance.now(); });
+  on(box, "pointerleave", (event) => { if (event.pointerType === "mouse") leave(); });
+  on(button, "click", () => { if (pinned) setOpen(false); else { setOpen(true); pinned = true; } });
+  on(document, "pointerdown", (event) => { if (!box.contains(event.target)) setOpen(false); });
+  on(box, "focusout", (event) => { if (event.relatedTarget && !box.contains(event.relatedTarget)) setOpen(false); });
+  on(document, "keydown", (event) => {
+    if (event.key !== "Escape" || !box.classList.contains("is-open")) return;
+    const hadFocus = box.contains(document.activeElement);
+    setOpen(false);
+    if (hadFocus) button.focus();
+  });
+  on(document, "drafts:open", () => setOpen(false));
+  on(document, "drafts:interaction", (event) => {
+    if (event.detail.kind !== "hover") setOpen(false);
+    else if (performance.now() - lastMove > 50) leave();
+  });
+  root.replaceChildren(box);
+  return () => { clearTimeout(timer); controller.abort(); box.remove(); };
+}
+
+/* ---------- Telas ---------- */
+let cleanups = [];
+function page(html) { $("stage").innerHTML = `<main class="demo-page">${html}</main>`; }
+
+function showDraft(found, path) {
+  const { slug, param } = found;
+  const draft = DRAFTS[slug];
+  const officialPath = draft.route && !draft.planned ? (param ? path : draft.route) : "";
+  if (draft.blocked) {
+    $("stage").innerHTML = `<main class="drafts-blocked"><h1>Este rascunho não foi aberto</h1>
+      <p>Ele tentou usar um arquivo oficial do projeto.</p>
+      <dl><div><dt>Arquivo que fez o pedido</dt><dd><code>drafts/${esc(slug)}/draft.tsx</code></dd></div>
+      <div><dt>O que ele tentou usar</dt><dd><code>components/button.tsx</code></dd></div>
+      <div><dt>Como resolver</dt><dd>Copie o arquivo para o clone/ deste rascunho ou para _shared/clone/ e abra o rascunho de novo.</dd></div></dl>
+      <a href="${hrefFor(DRAFTS_BASE)}">Voltar à lista</a></main>`;
+    return officialPath;
+  }
+  const kind = draft.kind || "simple";
+  const options = draft.plain ? {} : { ...OPTIONS[kind] };
+  if (kind === "orders") options.variation = options.variation.slice(0, Number($("demo-variations").value));
+  const state = createState(slug, options);
+  const frame = mountDraftFrame($("stage"), {
+    title: "Rascunho: " + draft.title,
+    info: { kind, title: draft.title, desc: draft.desc, param: param || "1" },
+    source: $("draft-document").innerHTML,
+    onMessage(message) {
+      if (message.type === "interaction") document.dispatchEvent(new CustomEvent("drafts:interaction", { detail: { kind: message.kind } }));
+      if (message.type === "action") notify("Ação simulada. Nada foi enviado ao sistema.");
+      if (message.type === "missing-data") notify(`Pedido bloqueado. Falta uma resposta em data/ para ${message.path}.`);
+      if (message.type === "navigate") {
+        const target = addresses.forPage(message.path);
+        if (target?.slug) location.hash = addresses.of(target.slug, target.param ? message.path : "");
+        else if (target?.repeated) notify(`${message.path}: mais de um rascunho usa esta rota. Escolha um na lista.`);
+        else notify(`${message.path}: esta página ainda não tem rascunho.`);
+      }
+    }
+  });
+  const panel = mountDraftPanel($("draft-root"), DRAFT_PANEL, {
+    options, conflicts: CONFLICTS[kind], state, notify,
+    onChange: (values) => frame.update(values),
+    helpers: { toast: () => notify("[Teste] Este é um aviso fictício."), reset: state.reset },
+    links: $("demo-devtools").checked ? null : {
+      list: { href: hrefFor(DRAFTS_BASE), label: "Rascunhos" },
+      official: officialPath && { href: hrefFor(officialPath), label: officialPath, title: "Abrir a página oficial: " + officialPath }
+    }
+  });
+  cleanups.push(panel.unmount, frame.unmount);
+  return officialPath;
+}
+
+function render() {
+  cleanups.forEach((clean) => clean());
+  cleanups = [];
+  const { path } = currentRoute();
+  const isLocal = $("demo-local").checked;
+  const hasLogin = $("demo-login").checked;
+  const signedOut = hasLogin && !$("demo-auth").checked;
+  const withDevTools = $("demo-devtools").checked;
+  const onlyHere = $("demo-access").value === "local";
+  const isDrafts = path === DRAFTS_BASE || path.startsWith(DRAFTS_BASE + "/");
+  const isHub = path === "/dev";
+  const draftsAllowed = isLocal && onlyHere && !signedOut;
+  let devtoolsLink = null;
+  $("demo-auth").disabled = !hasLogin;
+  store.broken = $("demo-index").value === "broken";
+
+  if ((isDrafts && (!isLocal || !onlyHere)) || (isHub && (!isLocal || !withDevTools))) {
+    page(`<h1>404</h1><p>${isDrafts ? "Os rascunhos só abrem no ambiente local e nesta máquina." : "Esta página não existe."}</p><a href="#/pedidos">Abrir a página oficial de Pedidos</a>`);
+  } else if ((isDrafts || isHub) && signedOut) {
+    page('<h1>Entrar</h1><p>Em projetos com login, os rascunhos só abrem para quem está autenticado.</p><button type="button" id="sign-in">Simular login</button>');
+    $("sign-in").addEventListener("click", () => { $("demo-auth").checked = true; render(); });
+  } else if (path === DRAFTS_BASE) {
+    cleanups.push(mountDraftsList($("stage"), store, { hub: withDevTools ? "#/dev" : "", notify, hrefFor }));
+  } else if (isDrafts) {
+    const draftPath = path.slice(DRAFTS_BASE.length);
+    const found = addresses.find(draftPath);
+    if (found?.slug) {
+      const official = showDraft(found, draftPath);
+      if (official) devtoolsLink = { href: official, label: official, symbol: "↗", title: "Abrir a página oficial: " + official };
+    } else if (found?.repeated) {
+      page(`<h1>Esta rota tem mais de um rascunho</h1><p>Escolha qual abrir. Depois, deixe só um com esta rota.</p>${found.repeated.map((slug) => `<a href="${hrefFor(addresses.of(slug))}">${esc(DRAFTS[slug].title)}</a>`).join("")}`);
+    } else {
+      page(`<h1>Rascunho não encontrado</h1><a href="${hrefFor(DRAFTS_BASE)}">Voltar à lista</a>`);
+    }
+  } else if (isHub) {
+    page(`<h1>Hub de Desenvolvimento</h1><p>Página simplificada. O DevTools tem um guia próprio.</p><a href="${hrefFor(DRAFTS_BASE)}">Rascunhos</a>`);
+  } else {
+    page(`<h1>${esc(path)}</h1><p>Página oficial simulada. Ela não usa nada dos rascunhos.</p>`);
+    const found = addresses.forPage(path);
+    if (found?.slug && draftsAllowed) devtoolsLink = { href: addresses.of(found.slug, found.param ? path : ""), label: path, symbol: "✎", title: "Abrir o rascunho: " + path };
+  }
+  if (withDevTools && isLocal && !signedOut) cleanups.push(mountDemoDevTools($("devtools-root"), devtoolsLink));
+}
+
+["demo-local", "demo-login", "demo-auth", "demo-devtools", "demo-access", "demo-index", "demo-variations"].forEach((id) => $(id).addEventListener("change", render));
+$("demo-theme").addEventListener("change", (event) => {
+  if (event.target.value) document.documentElement.dataset.theme = event.target.value;
+  else delete document.documentElement.dataset.theme;
+  render();
+});
+addEventListener("hashchange", () => { render(); $("stage").scrollTop = 0; });
+render();
+</script>
+</body>
+</html>

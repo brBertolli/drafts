@@ -1,0 +1,1488 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drafts: example</title>
+<style>
+/* =====================================================================
+   1. TOKENS AND DRAFT PANEL
+   Blocks 1 and 2 can be moved to another project. They use only the
+   --draft-* tokens and don't depend on the DevTools or official components.
+   ===================================================================== */
+:root {
+  color-scheme: light;
+  --draft-bg: #f3f6f5;
+  --draft-surface: #ffffff;
+  --draft-text: #1b2422;
+  --draft-muted: #5b6965;
+  --draft-border: #cdd6d3;
+  --draft-field: #86958f;
+  --draft-hover: #edf3f1;
+  --draft-focus: #0b6e5f;
+  --draft-on-focus: #ffffff;
+  --draft-notice: #fff3d6;
+  --draft-notice-text: #664600;
+  --draft-danger: #b3261e;
+  --draft-in-progress: #2468b0;
+  --draft-in-review: #a86700;
+  --draft-approved: #0b7d5a;
+  --draft-implemented: #6d4fb3;
+  --draft-discarded: #7a8582;
+  --draft-radius: 8px;
+  --draft-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --draft-z: 30;
+  --draft-top: 20vh;       /* the top of the icon sits 1/5 of the way down the screen */
+  --draft-tab-width: 32px;
+  --draft-tab-height: 24px;
+  --draft-panel-width: min(224px, calc(100vw - 48px));
+  --draft-open: 320ms;
+  --draft-close: 200ms;
+  --draft-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --draft-bg: #121816; --draft-surface: #222c29; --draft-text: #e8efed; --draft-muted: #a0afaa;
+    --draft-border: #465550; --draft-field: #6f827b; --draft-hover: #2e3b37; --draft-focus: #62c7b3;
+    --draft-on-focus: #08231d; --draft-notice: #3a2d0e; --draft-notice-text: #f2d58f; --draft-danger: #ff9a92;
+    --draft-in-progress: #7db4ee; --draft-in-review: #e6b04d; --draft-approved: #5fcf9f;
+    --draft-implemented: #b9a1f2; --draft-discarded: #93a19c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --draft-bg: #121816; --draft-surface: #222c29; --draft-text: #e8efed; --draft-muted: #a0afaa;
+  --draft-border: #465550; --draft-field: #6f827b; --draft-hover: #2e3b37; --draft-focus: #62c7b3;
+  --draft-on-focus: #08231d; --draft-notice: #3a2d0e; --draft-notice-text: #f2d58f; --draft-danger: #ff9a92;
+  --draft-in-progress: #7db4ee; --draft-in-review: #e6b04d; --draft-approved: #5fcf9f;
+  --draft-implemented: #b9a1f2; --draft-discarded: #93a19c;
+}
+.draft-panel {
+  --draft-closed: inset(0 calc(100% - var(--draft-tab-width)) calc(100% - var(--draft-tab-height)) 0 round 0 0 var(--draft-radius) 0);
+  --draft-opened: inset(0 0 0 0 round 0 0 var(--draft-radius) 0);
+  position: fixed;
+  left: 0;
+  top: var(--draft-top);
+  z-index: var(--draft-z);
+  font: 14px/20px var(--draft-font);
+  color: var(--draft-text);
+}
+.draft-panel *, .draft-panel *::before, .draft-panel *::after { box-sizing: border-box; }
+.draft-tab, .draft-box { position: absolute; left: 0; top: 0; border: 1px solid var(--draft-border); border-left: 0; background: var(--draft-surface); }
+.draft-tab {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--draft-tab-width);
+  height: var(--draft-tab-height);
+  margin: 0;
+  padding: 0;
+  border-radius: 0 6px 6px 0;
+  color: var(--draft-muted);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  opacity: 0.5;
+  cursor: pointer;
+  transition: transform 280ms var(--draft-ease) 60ms, opacity 150ms, color 150ms;
+}
+.draft-panel svg { width: 16px; height: 16px; flex: none; }
+.draft-tab:hover, .draft-tab:focus-visible { opacity: 1; }
+.draft-tab:focus-visible, .draft-box :is(a, button, input):focus-visible { outline: 2px solid var(--draft-focus); outline-offset: -2px; }
+.draft-panel.is-open .draft-tab {
+  transform: translateX(calc(var(--draft-panel-width) - 1px));
+  opacity: 1;
+  color: var(--draft-text);
+  box-shadow: none;
+  transition-delay: 0s;
+}
+.draft-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 8px;
+  width: var(--draft-panel-width);
+  max-height: calc(100vh - var(--draft-top) - 16px);
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 0 0 var(--draft-radius) 0;
+  clip-path: var(--draft-closed);
+  visibility: hidden;
+  pointer-events: none;
+  transition: clip-path var(--draft-close) var(--draft-ease) 100ms, visibility 0s linear calc(var(--draft-close) + 100ms);
+}
+.draft-panel.is-open .draft-box {
+  clip-path: var(--draft-opened);
+  visibility: visible;
+  pointer-events: auto;
+  transition: clip-path var(--draft-open) var(--draft-ease), visibility 0s;
+}
+.draft-box > * { margin: 0; opacity: 0; transform: translateY(4px); transition: opacity 100ms, transform 100ms; }
+.draft-panel.is-open .draft-box > * {
+  opacity: 1;
+  transform: none;
+  transition: opacity 220ms ease-out, transform 220ms var(--draft-ease);
+  transition-delay: calc(200ms + var(--i, 0) * 50ms);
+}
+.draft-panel:not(.is-ready) .draft-box :is(a, button, input) { pointer-events: none; }
+.draft-box [hidden] { display: none; }
+.draft-title, .draft-wide { grid-column: 1 / -1; }
+.draft-title { font-weight: 600; }
+.draft-group { display: grid; gap: 6px; min-width: 0; }
+.draft-label { display: flex; justify-content: space-between; gap: 8px; color: var(--draft-muted); font-size: 13px; }
+.draft-box button, .draft-combo input { min-width: 0; height: 32px; margin: 0; border: 1px solid var(--draft-border); border-radius: 4px; background: var(--draft-surface); color: var(--draft-text); font: inherit; }
+.draft-box button { padding: 0 8px; cursor: pointer; }
+.draft-box button:hover { background: var(--draft-hover); }
+.draft-box button[aria-pressed="true"] { border-color: var(--draft-focus); background: var(--draft-hover); font-weight: 500; }
+.draft-box button[aria-disabled="true"] { border-style: dashed; background: none; color: var(--draft-muted); cursor: not-allowed; }
+.draft-icons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.draft-icons button { display: grid; place-items: center; padding: 0; color: var(--draft-muted); }
+.draft-icons button[aria-pressed="true"] { color: var(--draft-text); }
+
+/* Combobox: the list stays inside the panel, so using it doesn't count as leaving the panel. */
+.draft-combo { position: relative; }
+.draft-combo::after { content: ""; position: absolute; top: 11px; right: 11px; width: 6px; height: 6px; border-right: 2px solid var(--draft-muted); border-bottom: 2px solid var(--draft-muted); transform: rotate(45deg); pointer-events: none; }
+.draft-combo input { width: 100%; padding: 0 28px 0 8px; text-overflow: ellipsis; }
+.draft-combo input:disabled { background: var(--draft-hover); color: var(--draft-muted); opacity: 1; }
+.draft-popup { position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; right: 0; border: 1px solid var(--draft-border); border-radius: 4px; background: var(--draft-surface); box-shadow: 0 6px 16px rgb(0 0 0 / 0.16); }
+.draft-popup ul { max-height: calc(var(--draft-slots) * 32px); margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.draft-popup li { position: relative; height: 32px; padding: 0 28px 0 8px; overflow: hidden; line-height: 32px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.draft-popup li.is-active { background: var(--draft-hover); }
+.draft-popup li[aria-disabled="true"] { color: var(--draft-muted); text-decoration: line-through; cursor: not-allowed; }
+.draft-popup li[aria-selected="true"] { font-weight: 600; }
+.draft-popup li[aria-selected="true"]::after { content: "✓"; position: absolute; right: 8px; }
+.draft-popup p { margin: 0; padding: 6px 8px; color: var(--draft-muted); }
+.draft-popup p:empty { display: none; }
+
+/* List: the height never changes. It fills gaps with gray slots or scrolls internally. */
+.draft-list { position: relative; display: grid; align-content: start; gap: 4px; height: calc(var(--draft-slots) * 32px + (var(--draft-slots) - 1) * 4px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.draft-list button { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.draft-slot { height: 32px; border-radius: 4px; background: var(--draft-hover); }
+/* Links: only used without the DevTools. Their space is fixed. */
+.draft-links { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px; margin-inline: -6px; }
+.draft-links a { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; height: 32px; padding: 0 6px; border-radius: 4px; color: inherit; font-size: 13px; text-decoration: none; }
+.draft-links a:hover { background: var(--draft-hover); }
+.draft-links span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-links svg { color: var(--draft-muted); }
+/* Helpers (optional): subtle icons, aligned right. */
+.draft-helpers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; margin: -4px -4px -4px 0; }
+.draft-box .draft-helpers button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-color: transparent; background: none; color: var(--draft-muted); }
+.draft-box .draft-helpers button:is(:hover, :focus-visible) { background: var(--draft-hover); color: var(--draft-text); }
+@media (pointer: coarse) { .draft-combo input { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) {
+  .draft-panel .draft-tab, .draft-panel .draft-box, .draft-panel .draft-box > * { transition: none; }
+}
+@media print { .draft-panel { display: none; } }
+
+/* =====================================================================
+   2. DRAFT LIST AND VIEWER
+   ===================================================================== */
+:is(.drafts, .drafts-dialog, .drafts-viewer), :is(.drafts, .drafts-dialog, .drafts-viewer) * { box-sizing: border-box; }
+.drafts-label::before, .drafts-label::after { box-sizing: border-box; }
+.drafts, .drafts-dialog { color: var(--draft-text); font: 15px/1.5 var(--draft-font); }
+.drafts :is(h1, h2, p, ul), .drafts-dialog :is(h2, p, ul, fieldset) { margin: 0; padding: 0; }
+.drafts ul, .drafts-dialog ul { list-style: none; }
+.drafts-dialog fieldset { border: 0; min-width: 0; }
+.drafts :is(button, input, select), .drafts-dialog :is(button, input, select, textarea) { color: inherit; font: inherit; }
+.drafts :is(button, summary, select), .drafts-dialog button { cursor: pointer; }
+.drafts svg { display: block; flex: none; }
+.drafts :focus-visible, .drafts-dialog :focus-visible { outline: 2px solid var(--draft-focus); outline-offset: 2px; }
+.drafts { container: drafts / inline-size; max-width: 1120px; margin-inline: auto; }
+.drafts-page { display: grid; gap: 20px; padding: 32px 36px 96px; }
+.drafts-page > * { min-width: 0; }
+.drafts-back { justify-self: start; color: var(--draft-focus); font-size: 14px; }
+.drafts-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.drafts-head h1 { font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; }
+.drafts-head p { color: var(--draft-muted); }
+.drafts-btn { min-height: 40px; padding: 7px 16px; border: 1px solid var(--draft-focus); border-radius: var(--draft-radius); background: var(--draft-focus); color: var(--draft-on-focus) !important; font-weight: 600 !important; }
+.drafts-btn.is-plain { border-color: var(--draft-field); background: transparent; color: var(--draft-text) !important; font-weight: 500 !important; }
+.drafts-btn.is-danger { border-color: var(--draft-danger); background: transparent; color: var(--draft-danger) !important; }
+.drafts-link { padding: 0; border: 0; background: none; font-weight: 600 !important; text-decoration: underline; text-underline-offset: 3px; }
+.drafts-tools { display: flex; flex-wrap: wrap; gap: 10px; }
+.drafts-search { position: relative; flex: 1 1 260px; }
+.drafts-search svg { position: absolute; left: 12px; top: 50%; translate: 0 -50%; color: var(--draft-muted); pointer-events: none; }
+.drafts-tools :is(input, select), .drafts-field :is(input, select, textarea) { min-height: 42px; padding: 8px 12px; border: 1px solid var(--draft-field); border-radius: var(--draft-radius); background: var(--draft-surface); }
+.drafts-tools input { width: 100%; padding-left: 38px; }
+.drafts-tools select { flex: 0 1 210px; }
+.drafts-warnings { border-radius: var(--draft-radius); background: var(--draft-notice); color: var(--draft-notice-text); font-size: 14px; }
+.drafts-warnings summary { padding: 10px 14px; font-weight: 600; }
+.drafts-warnings ul { display: grid; gap: 10px; padding: 0 14px 14px 32px; list-style: disc; }
+.drafts-warnings p { max-width: 70ch; }
+.drafts-none { display: grid; justify-items: start; gap: 10px; padding: 28px; border: 1px dashed var(--draft-field); border-radius: 10px; }
+
+/* Tree: groups, subgroups, and drafts in a single block. --d is the level. */
+.drafts-tree { border: 1px solid var(--draft-border); border-radius: 10px; background: var(--draft-surface); overflow: clip; }
+.drafts-tree li + li, .drafts-branch > ul { border-top: 1px solid var(--draft-border); }
+.drafts-folder { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 10px 3px calc(10px + var(--d) * 24px); background: color-mix(in srgb, var(--draft-bg) 55%, var(--draft-surface)); }
+.drafts-fold { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 4px 6px; border: 0; border-radius: 6px; background: none; font-weight: 600 !important; text-align: left; }
+.drafts-fold svg { color: var(--draft-muted); }
+.drafts-fold .is-chevron { transition: rotate 160ms ease; }
+.drafts-fold[aria-expanded="true"] .is-chevron { rotate: 90deg; }
+.drafts-fold span:first-of-type { overflow-wrap: anywhere; }
+.drafts-count { color: var(--draft-muted); font-size: 13px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.drafts-empty { padding: 12px 16px 12px calc(44px + var(--d) * 24px); color: var(--draft-muted); font-size: 14px; }
+.drafts-row { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px 14px; padding: 7px 10px 7px calc(20px + var(--d) * 24px); }
+.drafts-row:hover { background: var(--draft-hover); }
+.drafts-row > svg { color: var(--draft-muted); }
+.drafts-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 10px; }
+.drafts-name { color: inherit; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.drafts-name::after { content: ""; position: absolute; inset: 0; }
+.drafts-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.drafts .drafts-name:focus-visible { outline: none; }
+.drafts-row:has(.drafts-name:focus-visible) { outline: 2px solid var(--draft-focus); outline-offset: -2px; }
+.drafts code, .drafts-dialog code { color: var(--draft-muted); font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.drafts-row :is(p, small, time) { color: var(--draft-muted); font-size: 13px; }
+.drafts-row time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drafts-label { position: relative; z-index: 1; display: inline-flex; align-items: center; color: var(--c); }
+.drafts-label::before { content: ""; position: absolute; left: 10px; width: 8px; height: 8px; border: 2px solid currentColor; border-radius: 50%; background: currentColor; pointer-events: none; }
+.drafts-label[data-status="discarded"]::before { background: transparent; }
+.drafts-label::after { content: ""; position: absolute; right: 10px; width: 8px; height: 8px; border: solid var(--draft-muted); border-width: 0 1.5px 1.5px 0; translate: 0 -2px; rotate: 45deg; pointer-events: none; }
+.drafts-label select { appearance: none; min-height: 28px; padding: 2px 25px; border: 1px solid var(--draft-border); border-radius: 999px; background: var(--draft-surface); color: var(--draft-text); font-size: 13px; }
+.drafts-label select:hover { border-color: var(--draft-field); }
+.drafts-label[data-status="in-progress"] { --c: var(--draft-in-progress); }
+.drafts-label[data-status="in-review"] { --c: var(--draft-in-review); }
+.drafts-label[data-status="approved"] { --c: var(--draft-approved); }
+.drafts-label[data-status="implemented"] { --c: var(--draft-implemented); }
+.drafts-label[data-status="discarded"] { --c: var(--draft-discarded); }
+.drafts-settings { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--draft-muted) !important; }
+.drafts-settings:hover { background: var(--draft-border); }
+
+.drafts-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--draft-border); border-radius: 14px; background: var(--draft-surface); box-shadow: 0 18px 50px rgb(0 0 0 / 0.22); }
+.drafts-dialog::backdrop { background: rgb(10 18 16 / 0.5); }
+.drafts-dialog form { display: grid; gap: 16px; padding: 22px; }
+.drafts-dialog h2 { font-size: 19px; line-height: 1.3; }
+.drafts-dialog small, .drafts-note { color: var(--draft-muted); font-size: 13.5px; }
+.drafts-field { display: grid; gap: 5px; min-width: 0; }
+.drafts-field > label, .drafts-dialog legend { padding: 0; font-size: 14px; font-weight: 600; }
+.drafts-field :is(input, select, textarea) { width: 100%; }
+.drafts-field :is(input, select):disabled { opacity: 0.6; }
+.drafts-pair { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 12px; }
+.drafts-radios { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
+.drafts-radios label { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; }
+.drafts-radios input { margin: 0; accent-color: var(--draft-focus); }
+.drafts-error { color: var(--draft-danger); font-size: 14px; }
+.drafts-error[hidden] { display: none; }
+.drafts-files { display: grid; gap: 8px; padding: 12px 14px !important; border: 1px solid var(--draft-border); border-radius: var(--draft-radius); }
+.drafts-files li { display: grid; gap: 1px; }
+.drafts-files span { font-size: 13px; }
+.drafts-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.drafts-actions .is-first { margin-right: auto; }
+
+/* The panel stays outside the iframe, and the draft stays inside. */
+.drafts-viewer { display: grid; place-items: center; height: 100%; background: var(--draft-bg); }
+.drafts-viewer iframe { display: block; width: 100%; height: 100%; border: 0; background: #ffffff; }
+.drafts-viewer[data-device="mobile"] { padding: 20px 12px; }
+.drafts-viewer[data-device="mobile"] iframe { width: 390px; max-width: 100%; max-height: 844px; border: 1px solid var(--draft-field); border-radius: 22px; }
+.drafts-blocked { display: grid; gap: 14px; max-width: 620px; margin: 64px auto; padding: 24px 44px; color: var(--draft-text); font: 15px/1.5 var(--draft-font); }
+.drafts-blocked :is(h1, p, dl, dd) { margin: 0; }
+.drafts-blocked h1 { font-size: 24px; line-height: 1.25; }
+.drafts-blocked dl { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--draft-border); border-radius: var(--draft-radius); background: var(--draft-surface); }
+.drafts-blocked dt { color: var(--draft-muted); font-size: 13px; }
+.drafts-blocked dd { overflow-wrap: anywhere; }
+.drafts-blocked a { justify-self: start; color: var(--draft-focus); }
+.drafts-toast { position: fixed; left: 50%; bottom: 20px; z-index: calc(var(--draft-z) + 1); translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: var(--draft-radius); background: var(--draft-text); color: var(--draft-bg); font: 14px/1.45 var(--draft-font); }
+.drafts-toast:empty { display: none; }
+
+@container drafts (max-width: 620px) {
+  .drafts-page { padding: 22px 16px 80px; }
+  .drafts-head button { width: 100%; }
+  .drafts-tools select { flex: 1 1 100%; }
+  .drafts-folder { padding-left: calc(4px + var(--d) * 14px); }
+  .drafts-row { grid-template-columns: 16px minmax(0, 1fr) auto; gap: 6px 10px; padding-left: calc(12px + var(--d) * 14px); }
+  .drafts-row .drafts-label { grid-column: 2; grid-row: 2; justify-self: start; }
+  .drafts-row .drafts-settings { grid-column: 3; grid-row: 1; }
+  .drafts-row time { display: none; }
+}
+@media (pointer: coarse) { .drafts-tools :is(input, select), .drafts-field :is(input, select, textarea) { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .drafts-fold .is-chevron { transition: none; } }
+
+/* =====================================================================
+   3. DEMO
+   Everything from here on exists only for the demo.
+   ===================================================================== */
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; margin: 0; background: var(--draft-bg); color: var(--draft-text); font: 15px/1.5 var(--draft-font); }
+.demo-bar { flex: none; border-bottom: 1px solid var(--draft-border); background: var(--draft-hover); font-size: 13px; }
+.demo-bar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; max-width: 1280px; margin-inline: auto; padding: 10px 36px; }
+.demo-bar label { display: inline-flex; align-items: center; gap: 7px; }
+.demo-bar label:has(:disabled) { opacity: 0.55; }
+.demo-bar input { margin: 0; accent-color: var(--draft-focus); }
+.demo-bar select { max-width: 100%; padding: 3px 6px; border: 1px solid var(--draft-field); border-radius: 6px; background: var(--draft-surface); color: inherit; font: inherit; }
+#stage { flex: 1; min-height: 0; overflow: auto; }
+#stage:has(.drafts-viewer) { overflow: hidden; }
+.demo-page { display: grid; gap: 14px; max-width: 760px; margin: 48px auto; padding-inline: 44px; }
+.demo-page :is(h1, p) { margin: 0; }
+.demo-page h1 { font-size: 26px; line-height: 1.2; }
+.demo-page a { justify-self: start; color: var(--draft-focus); }
+.demo-page button { justify-self: start; min-height: 40px; padding: 7px 16px; border: 0; border-radius: 8px; background: var(--draft-focus); color: var(--draft-on-focus); font: inherit; font-weight: 600; cursor: pointer; }
+/* Simplified DevTools that only shows how the two connect. */
+.demo-devtools { position: fixed; right: 0; bottom: 20vh; z-index: 30; display: flex; align-items: flex-end; font: 14px/20px system-ui, sans-serif; color: var(--draft-text); }
+.demo-devtools > button { width: 32px; height: 24px; padding: 0; border: 1px solid var(--draft-border); border-right: 0; border-radius: 6px 0 0 6px; background: var(--draft-surface); color: var(--draft-muted); font: 12px/1 ui-monospace, Menlo, monospace; opacity: 0.5; cursor: pointer; }
+.demo-devtools > button:focus-visible, .demo-devtools.is-open > button { opacity: 1; }
+.demo-devtools nav { display: none; gap: 2px; width: min(224px, calc(100vw - 48px)); padding: 12px 6px 6px; border: 1px solid var(--draft-border); border-right: 0; border-radius: 8px 0 0 0; background: var(--draft-surface); }
+.demo-devtools.is-open nav { display: grid; }
+.demo-devtools strong { padding: 0 6px 6px; font-weight: 600; }
+.demo-devtools a { padding: 6px; border-radius: 4px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.demo-devtools a:hover { background: var(--draft-hover); }
+.demo-devtools a:focus-visible, .demo-devtools button:focus-visible { outline: 2px solid var(--draft-focus); outline-offset: -2px; }
+.demo-devtools .is-page { border-top: 1px solid var(--draft-border); border-radius: 0; font: 12px/20px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<div class="demo-bar" role="group" aria-label="Demo controls">
+  <div>
+    <strong>Demo controls</strong>
+    <label><input type="checkbox" id="demo-local" checked> Local environment</label>
+    <label><input type="checkbox" id="demo-login" checked> Project with login</label>
+    <label><input type="checkbox" id="demo-auth" checked> Signed-in user</label>
+    <label><input type="checkbox" id="demo-devtools" checked> With DevTools</label>
+    <label>Access
+      <select id="demo-access"><option value="local">This machine</option><option value="remote">Tunnel or another device</option></select>
+    </label>
+    <label>Index
+      <select id="demo-index"><option value="ok">Valid</option><option value="broken">With an error</option></select>
+    </label>
+    <label>Theme
+      <select id="demo-theme"><option value="">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    </label>
+    <label>Orders variations
+      <select id="demo-variations"><option>3</option><option>5</option><option>8</option></select>
+    </label>
+  </div>
+</div>
+
+<div id="stage"></div>
+<div id="draft-root"></div>
+<div id="devtools-root"></div>
+<div class="drafts-toast" id="toast" role="status"></div>
+
+<!-- Draft page. It opens in the iframe, with no access to this page, the network, or saved data. -->
+<template id="draft-document">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<style>
+/* The draft's own styles. In a real project, these are copies inside clone/. */
+:root { color-scheme: light; --paper: #ffffff; --ink: #21201c; --soft: #f4f1e8; --line: #ddd7c8; --quiet: #6b665a; --brand: #8a3b12; --on-brand: #ffffff; }
+:root[data-theme="dark"] { color-scheme: dark; --paper: #1b1a17; --ink: #f2eee4; --soft: #282620; --line: #403c33; --quiet: #b3ac9c; --brand: #f0a577; --on-brand: #2c1206; }
+* { box-sizing: border-box; }
+body { display: flex; flex-direction: column; min-height: 100vh; margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 Georgia, "Times New Roman", serif; }
+h1, p, ul { margin: 0; padding: 0; }
+h1 { font-size: 28px; line-height: 1.2; }
+a { color: var(--brand); }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+nav strong { margin-right: auto; }
+header, footer { padding: 16px 44px; background: var(--soft); }
+footer { margin-top: auto; color: var(--quiet); font-size: 14px; }
+main { display: grid; align-content: start; gap: 20px; width: 100%; max-width: 900px; margin-inline: auto; padding: 32px 44px 72px; }
+body[data-layout="sidebar"] { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: stretch; }
+aside { padding: 24px 20px 24px 44px; background: var(--soft); }
+aside nav { display: grid; gap: 12px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+button { min-height: 38px; padding: 6px 14px; border: 1px solid var(--brand); border-radius: 4px; background: transparent; color: var(--brand); font: inherit; cursor: pointer; }
+button.main { background: var(--brand); color: var(--on-brand); }
+.content { display: grid; gap: 20px; }
+.rows { display: grid; align-content: start; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 13px 4px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
+.row:hover { background: var(--soft); }
+.summary { display: grid; align-content: start; gap: 2px; padding: 16px; border-radius: 6px; background: var(--soft); font-variant-numeric: tabular-nums; }
+.box { display: grid; gap: 6px; padding: 28px 20px; border: 1px dashed var(--line); border-radius: 6px; }
+.loading { height: 46px; margin-bottom: 8px; border-radius: 6px; background: var(--soft); }
+.quiet { color: var(--quiet); }
+body:is([data-variation="cards"], [data-variation="bordered"]) .rows { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+body:is([data-variation="cards"], [data-variation="bordered"]) .row { display: grid; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+body[data-variation="bordered"] .row { border: 2px solid var(--brand); }
+body[data-variation="summary"] .content { grid-template-columns: minmax(0, 1fr) 210px; }
+body[data-variation="compact"] .row { padding-block: 5px; font-size: 14px; }
+body[data-variation="striped"] .row:nth-child(odd) { background: var(--soft); }
+body[data-variation="total"] .row strong { color: var(--brand); font-size: 19px; }
+body[data-variation="plain"] .row { border: 0; }
+@media (max-width: 600px) {
+  body[data-layout="sidebar"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  aside { padding-block: 16px; }
+  aside nav { display: flex; }
+  body[data-variation="summary"] .content { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+<script>
+/* draft.tsx: only receives the options and builds the page. It imports nothing from the tool. */
+const Draft = {
+  render(values, info) {
+    const el = (tag, attrs = {}, ...children) => {
+      const node = document.createElement(tag);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+      node.append(...children);
+      return node;
+    };
+    const money = (value) => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
+    const link = (href, text) => el("a", { href }, text);
+    const menu = () => el("nav", { "aria-label": "Main menu" }, el("strong", {}, "Example store"), link("/", "Home"), link("/orders", "Orders"), link("/profile", "Profile"));
+    const customer = (i) => "Customer " + String.fromCharCode(65 + i);
+    const main = el("main");
+    document.documentElement.dataset.theme = values.theme;
+    document.body.dataset.layout = values.layout || "";
+    document.body.dataset.variation = values.variation || "";
+
+    if (info.kind === "orders") {
+      const totals = { default: 4, admin: 4, many: 14, one: 1 };
+      const orders = Array.from({ length: totals[values.data] || 0 }, (_, i) => ({ id: 1042 - i, total: 1280 - i * 80.5 }));
+      const actions = el("div", { class: "actions" }, el("button", { "data-read": "/api/shipping" }, "Calculate shipping"));
+      if (values.data === "admin") actions.append(el("button", { class: "main", "data-action": "" }, "New order"));
+      let rows = orders.map((order, i) => el("a", { class: "row", href: "/orders/" + order.id }, el("span", {}, order.id + ", " + customer(i)), el("strong", {}, money(order.total))));
+      if (values.data === "empty") rows = [el("div", { class: "box" }, "No orders yet.")];
+      if (values.data === "error") rows = [el("div", { class: "box" }, "Couldn't load the orders. Try again.")];
+      if (values.data === "loading") rows = [0, 1, 2].map(() => el("div", { class: "loading" }));
+      const summary = el("div", { class: "summary" }, el("span", {}, "Orders: " + orders.length), el("strong", {}, money(orders.reduce((sum, order) => sum + order.total, 0))));
+      main.append(el("div", { class: "top" }, el("h1", {}, "Orders"), actions), el("div", { class: "content" }, el("div", { class: "rows" }, ...rows), summary), link("/shipping-policy", "Shipping policy"));
+    } else if (info.kind === "order") {
+      const status = { preparing: "Being prepared", delivered: "Delivered" }[values.data];
+      main.append(link("/orders", "Back to orders"), el("h1", {}, "Order " + info.param));
+      if (status) {
+        main.append(el("div", { class: "rows" }, el("div", { class: "row" }, el("span", {}, "Status"), el("strong", {}, status)), el("div", { class: "row" }, el("span", {}, "Total"), el("strong", {}, money(1280)))),
+          el("div", { class: "actions" }, el("button", { class: "main", "data-action": "" }, "Save note")));
+      } else {
+        main.append(el("div", { class: "box" }, "Couldn't load the order."));
+      }
+    } else {
+      main.append(el("h1", {}, info.title), el("p", { class: "quiet" }, info.desc), el("div", { class: "box" }, "Simple content that just completes the example."));
+    }
+
+    const shell = values.layout === "sidebar" ? [el("aside", {}, menu()), main] : [el("header", {}, menu()), main];
+    if (values.layout === "header-footer") shell.push(el("footer", {}, "Sample data"));
+    document.body.replaceChildren(...(values.layout ? shell : [main]));
+  }
+};
+</script>
+<script>
+/* The tool's loader: passes the options, simulates actions, and reports what happened.
+   It never sends the page content or what was typed. */
+(() => {
+  const info = JSON.parse(document.documentElement.dataset.info);
+  // The query and hash can contain data, so only the path is sent.
+  const onlyPath = (address) => address.split(/[?#]/)[0];
+  // This iframe has no origin of its own, so it uses "*". In a real project, use the exact address.
+  const send = (message) => parent.postMessage({ from: "draft", ...message }, "*");
+  addEventListener("message", (event) => {
+    if (event.source !== parent || event.data?.from !== "drafts" || event.data.type !== "options") return;
+    Draft.render(event.data.values, info);
+  });
+  // The mouse may come straight from the panel, and the page may not notice it left. This sends only the event, not its position.
+  let lastHover = 0;
+  addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse" || event.timeStamp - lastHover < 100) return;
+    lastHover = event.timeStamp;
+    send({ type: "interaction", kind: "hover" });
+  }, true);
+  addEventListener("pointerdown", () => send({ type: "interaction", kind: "pointer" }), true);
+  addEventListener("focusin", () => send({ type: "interaction", kind: "focus" }), true);
+  addEventListener("keydown", (event) => { if (event.key === "Escape") send({ type: "interaction", kind: "escape" }); }, true);
+  addEventListener("submit", (event) => { event.preventDefault(); send({ type: "action" }); }, true);
+  addEventListener("click", (event) => {
+    const target = event.target.closest("a[href], [data-action], [data-read]");
+    if (!target) return;
+    event.preventDefault();
+    if (target.matches("a")) send({ type: "navigate", path: onlyPath(target.getAttribute("href")) });
+    else if (target.dataset.read) send({ type: "missing-data", path: onlyPath(target.dataset.read) });
+    else send({ type: "action" });
+  }, true);
+  send({ type: "ready" });
+})();
+</script>
+</template>
+
+<script>
+/* =====================================================================
+   1. DRAFT PANEL
+   Sits high on the left edge. Opens on click and closes when you leave it.
+   ===================================================================== */
+const DRAFT_PANEL = {
+  title: "Draft settings",
+  toggleLabel: "Open or close the draft settings",
+  helpersLabel: "Helpers",
+  linksLabel: "Draft links",
+  slots: 5,                // fixed list height, in items
+  closeDelay: 200,
+  readyDelay: 320,         // same as --draft-open
+  emptyText: "No options found",
+  noOptionsText: "No options in this draft",
+  groups: [
+    { id: "device", type: "icons", label: "Device", options: [
+      { value: "desktop", label: "Desktop", icon: "M3 5h18v11H3zM9 20h6M12 16v4", minWidth: 768 },
+      { value: "mobile", label: "Phone", icon: "M7 3h10v18H7zM11 18h2" }
+    ] },
+    { id: "theme", type: "icons", label: "Theme", options: [
+      { value: "light", label: "Light", icon: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M19 5l-1 1M6 18l-1 1" },
+      { value: "dark", label: "Dark", icon: "M20 14a8 8 0 1 1-10-10 7 7 0 0 0 10 10z" }
+    ] },
+    { id: "layout", type: "combobox", label: "Layout" },
+    { id: "data", type: "combobox", label: "Data" },
+    { id: "variation", type: "list", label: "Variations" }
+  ],
+  // Optional: each project defines the helpers it needs. These are only examples.
+  helpers: [
+    { id: "toast", label: "Show toast", icon: "M3 8h18v8H3zM7 12h6M17 12h.01" },
+    { id: "reset", label: "Reset options", icon: "M5 5v5h5M5.6 15a7.5 7.5 0 1 0 .8-7.2L5 10" }
+  ]
+};
+
+/*
+ * options: this draft's options, by group (layout, data, variation).
+ * conflicts: combinations that don't make sense, with the reason.
+ * state: get(group) and set(group, value) read and save the choices.
+ * links: the list and the official page. Use null if the project has the DevTools.
+ */
+function mountDraftPanel(root, config, { options = {}, conflicts = [], state, links, helpers, onChange, notify }) {
+  const controller = new AbortController();
+  const on = (target, type, handler, capture) => target.addEventListener(type, handler, { signal: controller.signal, capture: Boolean(capture) });
+  const make = (tag, attrs, ...children) => {
+    const el = document.createElement(tag);
+    Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value));
+    el.append(...children);
+    return el;
+  };
+  // Ignores case and accents when searching.
+  const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const icon = (path) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+  const groups = config.groups.map((group) => ({ ...group, options: group.options || options[group.id] || [] }));
+  const updates = [];
+  const resets = [];
+  let timer = 0;
+  let readyTimer = 0;
+  let usingKeyboard = false;
+
+  const panel = make("aside", { class: "draft-panel", id: "draft-panel", "aria-label": config.title });
+  panel.style.setProperty("--draft-slots", config.slots);
+  const tab = make("button", { class: "draft-tab", id: "draft-tab", type: "button", "aria-label": config.toggleLabel, "aria-expanded": "false", "aria-controls": "draft-box" });
+  tab.innerHTML = icon("M4 8h8M18 8h2M4 16h2M12 16h8M15 5v6M9 13v6");
+  const box = make("div", { class: "draft-box", id: "draft-box" }, make("p", { class: "draft-title", style: "--i:0" }, config.title));
+  panel.append(tab, box);
+
+  // An option with minWidth exists only when the screen is wide enough. The previous choice is kept.
+  const fits = (option) => !option.minWidth || matchMedia("(min-width: " + option.minWidth + "px)").matches;
+  const conflictIn = (values) => conflicts.find((rule) => Object.entries(rule.when).every(([id, value]) => values[id] === value));
+  // Uses the saved choices. If one doesn't exist or fit the others, it uses the first valid option.
+  function resolve() {
+    const values = {};
+    groups.forEach((group) => {
+      const available = group.options.filter((option) => fits(option) && !conflictIn({ ...values, [group.id]: option.value }));
+      const saved = state.get(group.id);
+      values[group.id] = (available.find((option) => option.value === saved) || available[0])?.value;
+    });
+    return values;
+  }
+  const current = (group) => resolve()[group.id];
+  // Why an option doesn't work with the other choices.
+  const blocked = (group, option) => conflictIn({ ...resolve(), [group.id]: option.value })?.reason || "";
+  function refresh() {
+    updates.forEach((update) => update());
+    onChange(resolve());
+  }
+  function choose(group, option) {
+    const reason = blocked(group, option);
+    if (reason) { notify(reason); return false; }
+    state.set(group.id, option.value);
+    refresh();
+    return true;
+  }
+  groups.flatMap((group) => group.options).filter((option) => option.minWidth).forEach((option) => {
+    on(matchMedia("(min-width: " + option.minWidth + "px)"), "change", refresh);
+  });
+
+  function addButtons(group, container, useIcons) {
+    group.options.forEach((option) => {
+      const button = make("button", { type: "button", "data-value": option.value });
+      if (useIcons) {
+        button.innerHTML = icon(option.icon);
+        button.setAttribute("aria-label", option.label);
+      } else {
+        button.textContent = option.label;
+      }
+      on(button, "click", () => choose(group, option));
+      const slot = make("div", { class: "draft-slot", "aria-hidden": "true" });
+      updates.push(() => {
+        const reason = blocked(group, option);
+        button.setAttribute("aria-pressed", String(current(group) === option.value));
+        button.setAttribute("aria-disabled", String(Boolean(reason)));
+        button.title = reason ? option.label + ". " + reason : option.label;
+        button.setAttribute("aria-description", reason);
+        button.hidden = !fits(option);
+        slot.hidden = fits(option);
+      });
+      container.append(button, slot);
+    });
+  }
+
+  function addCombobox(group, container, labelId) {
+    const listId = "draft-options-" + group.id;
+    const input = make("input", { id: "draft-input-" + group.id, type: "text", role: "combobox", autocomplete: "off", spellcheck: "false", "aria-labelledby": labelId, "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": listId });
+    const list = make("ul", { id: listId, role: "listbox", "aria-labelledby": labelId });
+    const status = make("p", { role: "status" });
+    const popup = make("div", { class: "draft-popup" }, list, status);
+    popup.hidden = true;
+    container.append(make("div", { class: "draft-combo" }, input, popup));
+    if (!group.options.length) {
+      input.disabled = true;
+      input.value = config.noOptionsText;
+      return;
+    }
+    let matches = [];
+    let active = -1;
+
+    function paint() {
+      [...list.children].forEach((item, index) => item.classList.toggle("is-active", index === active));
+      const item = list.children[active];
+      if (!item) { input.removeAttribute("aria-activedescendant"); return; }
+      input.setAttribute("aria-activedescendant", item.id);
+      if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop;
+      const bottom = item.offsetTop + item.offsetHeight - list.clientHeight;
+      if (bottom > list.scrollTop) list.scrollTop = bottom;
+    }
+    function reset() {
+      popup.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+      input.value = group.options.find((option) => option.value === current(group))?.label || "";
+    }
+    function pick(option) { if (choose(group, option)) reset(); }
+    function show(query) {
+      matches = group.options.filter((option) => fits(option) && plain(option.label).includes(plain(query)));
+      list.replaceChildren(...matches.map((option) => {
+        const reason = blocked(group, option);
+        const item = make("li", { id: listId + "-" + option.value, role: "option", title: reason ? option.label + ". " + reason : option.label, "aria-selected": String(option.value === current(group)), "aria-disabled": String(Boolean(reason)), "aria-description": reason }, option.label);
+        item.addEventListener("click", () => pick(option));
+        return item;
+      }));
+      status.textContent = matches.length ? "" : config.emptyText;
+      popup.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      active = query ? Math.min(0, matches.length - 1) : matches.findIndex((option) => option.value === current(group));
+      paint();
+    }
+
+    on(input, "click", () => { if (popup.hidden) { show(""); input.select(); } });
+    on(input, "input", () => show(input.value));
+    on(input, "blur", reset);
+    // Keeps focus in the field while the person clicks or scrolls the list.
+    on(popup, "pointerdown", (event) => event.preventDefault());
+    on(popup, "mousedown", (event) => event.preventDefault());
+    on(input, "keydown", (event) => {
+      if (event.isComposing) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (popup.hidden) { show(""); return; }
+        if (!matches.length) return;
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        active = active < 0 ? (step > 0 ? 0 : matches.length - 1) : (active + step + matches.length) % matches.length;
+        paint();
+      } else if (event.key === "Enter" && !popup.hidden) {
+        event.preventDefault();
+        if (matches[active]) pick(matches[active]);
+      } else if (event.key === "Escape" && !popup.hidden) {
+        // The first Esc closes only the list. The second closes the panel.
+        event.stopPropagation();
+        reset();
+      }
+    });
+    updates.push(() => { if (popup.hidden) reset(); });
+    resets.push(reset);
+  }
+
+  groups.forEach((group, index) => {
+    const labelId = "draft-label-" + group.id;
+    const label = make("span", { class: "draft-label" }, make("span", { id: labelId }, group.label));
+    const section = make("div", { class: "draft-group", style: "--i:" + (index + 1), role: "group", "aria-labelledby": labelId, "data-group": group.id }, label);
+    if (group.type !== "icons") section.classList.add("draft-wide");
+    if (group.type === "combobox") {
+      addCombobox(group, section, labelId);
+    } else if (group.type === "list") {
+      const list = make("div", { class: "draft-list" });
+      label.append(make("span", {}, String(group.options.length)));
+      addButtons(group, list, false);
+      for (let i = group.options.length; i < config.slots; i += 1) list.append(make("div", { class: "draft-slot", "aria-hidden": "true" }));
+      section.append(list);
+    } else {
+      const icons = make("div", { class: "draft-icons" });
+      addButtons(group, icons, true);
+      section.append(icons);
+    }
+    box.append(section);
+  });
+
+  // Without the DevTools, the links go here. If there's no official page, a gray slot takes its place.
+  if (links) {
+    const row = make("nav", { class: "draft-links draft-wide", style: "--i:" + (groups.length + 1), "aria-label": config.linksLabel });
+    const list = make("a", { href: links.list.href }, make("span", {}, links.list.label));
+    list.insertAdjacentHTML("afterbegin", icon("M19 12H5M11 6l-6 6 6 6"));
+    row.append(list);
+    if (links.official) {
+      const official = make("a", { href: links.official.href, title: links.official.title, "aria-label": links.official.title }, make("span", {}, links.official.label));
+      official.insertAdjacentHTML("beforeend", icon("M7 17 17 7M9 7h8v8"));
+      row.append(official);
+    } else {
+      row.append(make("div", { class: "draft-slot", "aria-hidden": "true" }));
+    }
+    box.append(row);
+  }
+
+  const helperBox = make("div", { class: "draft-helpers draft-wide", style: "--i:" + (groups.length + 2), role: "group", "aria-label": config.helpersLabel });
+  config.helpers.forEach((helper) => {
+    const button = make("button", { type: "button", title: helper.label, "aria-label": helper.label, "data-helper": helper.id });
+    button.innerHTML = icon(helper.icon);
+    on(button, "click", () => { helpers[helper.id](); refresh(); });
+    helperBox.append(button);
+  });
+  if (config.helpers.length) box.append(helperBox);
+
+  const isOpen = () => panel.classList.contains("is-open");
+  function setOpen(value) {
+    clearTimeout(timer);
+    timer = 0;
+    clearTimeout(readyTimer);
+    if (value && !isOpen()) document.dispatchEvent(new CustomEvent("drafts:open"));
+    panel.classList.remove("is-ready");
+    panel.classList.toggle("is-open", value);
+    tab.setAttribute("aria-expanded", String(value));
+    if (!value) {
+      resets.forEach((reset) => reset());
+      if (box.contains(document.activeElement)) document.activeElement.blur();
+      return;
+    }
+    // The icon moves as the panel opens. Options accept clicks only once it has opened.
+    readyTimer = setTimeout(() => panel.classList.add("is-ready"), config.readyDelay);
+    box.querySelectorAll(".draft-list").forEach((list) => {
+      const selected = list.querySelector('[aria-pressed="true"]');
+      if (selected) list.scrollTop = selected.offsetTop + selected.offsetHeight - list.clientHeight;
+    });
+  }
+
+  on(tab, "click", () => setOpen(!isOpen()));
+  // Tracks the last action. A text field matches :focus-visible even after a mouse click.
+  on(document, "keydown", (event) => {
+    if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key !== "Shift") usingKeyboard = true;
+  }, true);
+  on(document, "pointerdown", () => { usingKeyboard = false; }, true);
+  // Mouse: closes on leave. Stays open if the last action used the keyboard and focus is inside the panel.
+  let lastMove = 0;
+  function stay() { clearTimeout(timer); timer = 0; lastMove = performance.now(); }
+  function leave() {
+    if (!isOpen() || timer) return;
+    timer = setTimeout(() => { timer = 0; if (!usingKeyboard || !panel.contains(document.activeElement)) setOpen(false); }, config.closeDelay);
+  }
+  on(panel, "pointerenter", stay);
+  on(panel, "pointermove", stay);
+  on(panel, "pointerleave", (event) => { if (event.pointerType === "mouse") leave(); });
+  // Clicking or tapping outside, moving focus away, pressing Esc, or opening the DevTools also closes it.
+  on(document, "pointerdown", (event) => { if (isOpen() && !panel.contains(event.target)) setOpen(false); });
+  on(panel, "focusout", (event) => { if (isOpen() && event.relatedTarget && !panel.contains(event.relatedTarget)) setOpen(false); });
+  on(document, "keydown", (event) => {
+    if (event.key !== "Escape" || !isOpen()) return;
+    const hadFocus = panel.contains(document.activeElement);
+    setOpen(false);
+    if (hadFocus) tab.focus();
+  });
+  on(document, "devtools:open", () => setOpen(false));
+  // The page can't see the mouse, clicks, Esc, or focus inside the iframe. The loader reports them.
+  // The mouse uses the same delay as leaving the panel. A late message is ignored.
+  on(document, "drafts:interaction", (event) => {
+    if (event.detail.kind !== "hover") { if (isOpen()) setOpen(false); }
+    else if (performance.now() - lastMove > 50) leave();
+  });
+
+  refresh();
+  root.replaceChildren(panel);
+  return { refresh, unmount() { clearTimeout(timer); clearTimeout(readyTimer); controller.abort(); panel.remove(); } };
+}
+
+/* =====================================================================
+   2. LIST AND VIEWER
+   In a real project, the draft server reads and writes meta.json, _index.json,
+   and the folders. Here, changes stay only in the page's memory.
+   ===================================================================== */
+const STATUS = {
+  "in-progress": "In progress", "in-review": "In review", approved: "Approved",
+  implemented: "Implemented", discarded: "Discarded"
+};
+const MAX_DEPTH = 3;
+const DRAFTS_BASE = "/dev/drafts";
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const storage = {
+  get(key) { try { return JSON.parse(localStorage.getItem("drafts-example:" + key)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem("drafts-example:" + key, JSON.stringify(value)); } catch { /* Only lasts while the page is open. */ } }
+};
+
+/* Addresses: the page route or, when needed, the folder name. */
+function createAddresses(drafts) {
+  const sameRoute = (route) => Object.keys(drafts).filter((slug) => route && drafts[slug].route === route);
+  const byFolder = (slug) => !drafts[slug].route || drafts[slug].route === "/" || sameRoute(drafts[slug].route).length > 1;
+  const pattern = (route) => new RegExp("^" + route.split(/\{[^}]+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([^/]+)") + "$");
+  return {
+    sameRoute,
+    of: (slug, path) => DRAFTS_BASE + (byFolder(slug) ? "/" + slug : path || drafts[slug].route.replace(/\{[^}]+\}/g, "1")),
+    /* An exact route comes before the folder name, and a route with a parameter comes last. */
+    find(path) {
+      const slugs = Object.keys(drafts);
+      const exact = slugs.find((slug) => !byFolder(slug) && drafts[slug].route === path);
+      if (exact) return { slug: exact };
+      const folder = path.slice(1);
+      if (drafts[folder] && byFolder(folder)) return { slug: folder };
+      if (sameRoute(path).length > 1) return { repeated: sameRoute(path) };
+      for (const slug of slugs) {
+        const match = !byFolder(slug) && drafts[slug].route.includes("{") && path.match(pattern(drafts[slug].route));
+        if (match) return { slug, param: match[1] };
+      }
+      return null;
+    },
+    /* Finds the draft for an official page. The home page uses the folder name. */
+    forPage(path) {
+      if (sameRoute(path).length > 1) return { repeated: sameRoute(path) };
+      if (path === "/") { const home = sameRoute("/")[0]; return home ? { slug: home } : null; }
+      const found = this.find(path);
+      return found?.slug && drafts[found.slug].route ? found : null;
+    },
+    /* The folder name can't match another draft's address. */
+    taken: (slug) => Boolean(drafts[slug]) || Object.values(drafts).some((draft) => draft.route === "/" + slug)
+  };
+}
+
+function mountDraftsList(root, store, { hub, notify, hrefFor }) {
+  const controller = new AbortController();
+  const on = (target, type, handler, capture) => target.addEventListener(type, handler, { signal: controller.signal, capture: Boolean(capture) });
+  const { drafts, index } = store;
+  const addresses = createAddresses(drafts);
+  const view = { q: "", filter: "", closed: new Set(storage.get("closed") || []), warningsOpen: false };
+  const ICONS = {
+    chevron: '<path d="m9 6 6 6-6 6"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'
+  };
+  const icon = (name, cls = "") => `<svg class="${cls}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  const plural = (n) => `${n} ${n === 1 ? "draft" : "drafts"}`;
+  const brokenText = "Fix _index.json before organizing or deleting drafts.";
+
+  root.innerHTML = `<div class="drafts"><main class="drafts-page">
+    ${hub ? `<a class="drafts-back" href="${esc(hub)}">← Development</a>` : ""}
+    <div class="drafts-head"><div><h1>Drafts</h1><p data-part="total"></p></div>
+      <button class="drafts-btn" type="button" data-new data-key="new">New draft</button></div>
+    <div class="drafts-tools"><div class="drafts-search">${icon("search")}<input type="search" data-part="q" aria-label="Search drafts" placeholder="Search by name, route, or description" autocomplete="off"></div>
+      <select data-part="filter" aria-label="Filter by label"><option value="">All labels</option>${Object.entries(STATUS).map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select></div>
+    <div data-part="warnings"></div><div data-part="list"></div>
+  </main></div><dialog class="drafts-dialog" aria-labelledby="drafts-dialog-title"></dialog>`;
+  const part = (name) => root.querySelector(`[data-part="${name}"]`);
+  const dialog = root.querySelector("dialog");
+
+  /* ---------- Index ---------- */
+  const groupsIn = () => (store.broken ? [] : index.groups);
+  function walk(list = groupsIn(), parent = null, depth = 1, out = []) {
+    for (const item of list) { out.push({ item, parent, depth }); walk(item.groups, item, depth + 1, out); }
+    return out;
+  }
+  const entry = (id) => walk().find(({ item }) => item.id === id);
+  function pathOf(id) {
+    const names = [];
+    for (let found = entry(id); found; found = found.parent && entry(found.parent.id)) names.unshift(found.item.name);
+    return names;
+  }
+  const heightOf = (item) => 1 + Math.max(0, ...item.groups.map(heightOf));
+  const groupOf = (slug) => walk().find(({ item }) => item.drafts.includes(slug))?.item ?? null;
+  const listed = () => new Set(walk().flatMap(({ item }) => item.drafts));
+  const byTitle = (a, b) => drafts[a].title.localeCompare(drafts[b].title, "en");
+  /* Root drafts in the index come first, in its order. Drafts not in the index come last. */
+  function atRoot() {
+    const grouped = listed();
+    const ordered = store.broken ? [] : index.root.filter((slug) => drafts[slug] && !grouped.has(slug));
+    return [...ordered, ...Object.keys(drafts).filter((slug) => !grouped.has(slug) && !ordered.includes(slug)).sort(byTitle)];
+  }
+  function unlist(slug) {
+    walk().forEach(({ item }) => { item.drafts = item.drafts.filter((other) => other !== slug); });
+    index.root = index.root.filter((other) => other !== slug);
+  }
+  function insertAt(list, slug, position) {
+    const real = list.filter((item) => drafts[item]);
+    const before = position ? real[Number(position) - 1] : undefined;
+    if (before) list.splice(list.indexOf(before), 0, slug); else list.push(slug);
+  }
+  function ensureGroup(names) {
+    let list = index.groups, found = null;
+    for (const name of names) {
+      found = list.find((item) => plain(item.name) === plain(name));
+      if (!found) { found = { id: "g" + Date.now() + Math.random(), name, drafts: [], groups: [] }; list.push(found); }
+      list = found.groups;
+    }
+    return found;
+  }
+  function place(slug, names, position) {
+    unlist(slug);
+    if (names.length) return insertAt(ensureGroup(names).drafts, slug, position);
+    /* When the root is organized, the order shown in the list is saved to the index. */
+    index.root = [...atRoot().filter((other) => other !== slug), ...index.root.filter((other) => !drafts[other])];
+    insertAt(index.root, slug, position);
+  }
+
+  /* ---------- List ---------- */
+  const filtering = () => view.q.trim() !== "" || view.filter !== "";
+  function matches(slug) {
+    const draft = drafts[slug];
+    if (!draft || (view.filter && draft.status !== view.filter)) return false;
+    return plain([draft.title, draft.route, draft.desc, slug].join(" ")).includes(plain(view.q.trim()));
+  }
+  const shown = (slugs) => slugs.filter(matches);
+  const count = (item) => shown(item.drafts).length + item.groups.reduce((sum, child) => sum + count(child), 0);
+  const visible = (item) => !filtering() || count(item) > 0;
+  const keyOf = (item) => pathOf(item.id).join("/");
+  const isOpen = (item) => filtering() || !view.closed.has(keyOf(item));
+
+  function row(slug, depth) {
+    const draft = drafts[slug];
+    const [y, m, d] = draft.date.split("-").map(Number);
+    return `<li><div class="drafts-row" style="--d:${depth}">${icon("file")}
+      <div><div class="drafts-line"><a class="drafts-name" href="${esc(hrefFor(addresses.of(slug)))}" data-open="${esc(slug)}" data-key="open:${esc(slug)}">${esc(draft.title)}</a>
+        ${draft.route ? `<code>${esc(draft.route)}</code>` : "<small>No route</small>"}</div>
+        ${filtering() && draft.desc ? `<p>${esc(draft.desc)}</p>` : ""}</div>
+      <span class="drafts-label" data-status="${draft.status}"><select data-status-of="${esc(slug)}" data-key="status:${esc(slug)}" aria-label="Label for ${esc(draft.title)}">${Object.entries(STATUS).map(([value, label]) => `<option value="${value}"${value === draft.status ? " selected" : ""}>${label}</option>`).join("")}</select></span>
+      <time datetime="${draft.date}">${new Date(y, m - 1, d).toLocaleDateString("en-US", { day: "2-digit", month: "2-digit", year: "numeric" })}</time>
+      <button class="drafts-settings" type="button" data-edit="${esc(slug)}" data-key="edit:${esc(slug)}" aria-label="Settings for ${esc(draft.title)}" title="Settings">${icon("settings")}</button>
+    </div></li>`;
+  }
+  const branch = (item, depth) => `<li class="drafts-branch">
+    <div class="drafts-folder" style="--d:${depth}">
+      <button class="drafts-fold" type="button" data-fold="${item.id}" data-key="fold:${item.id}" aria-expanded="${isOpen(item)}">${icon("chevron", "is-chevron")}${icon("folder")}<span>${esc(item.name)}</span><span class="drafts-count">${plural(count(item))}</span></button>
+      <button class="drafts-settings" type="button" data-group="${item.id}" data-key="group:${item.id}" aria-label="Settings for group ${esc(item.name)}" title="Group settings">${icon("settings")}</button>
+    </div>
+    ${isOpen(item) ? `<ul>${shown(item.drafts).map((slug) => row(slug, depth + 1)).join("")}${item.groups.filter(visible).map((child) => branch(child, depth + 1)).join("")}
+      ${count(item) === 0 ? `<li class="drafts-empty" style="--d:${depth}">No drafts in this group.</li>` : ""}</ul>` : ""}
+  </li>`;
+
+  function warnings() {
+    const out = [];
+    if (store.broken) out.push("<p><b>_index.json has an error.</b> It wasn't changed. All drafts are at the root. Fix the file before organizing or deleting drafts.</p>");
+    else for (const slug of [...listed(), ...index.root]) {
+      if (!drafts[slug]) out.push(`<p>The index lists <b>${esc(slug)}</b>, but that folder doesn't exist.</p><button class="drafts-link" type="button" data-drop="${esc(slug)}">Remove from index</button>`);
+    }
+    for (const route of new Set(Object.values(drafts).map((draft) => draft.route))) {
+      const slugs = addresses.sameRoute(route);
+      if (slugs.length > 1) out.push(`<p>${slugs.map((slug) => `<b>${esc(drafts[slug].title)}</b>`).join(" and ")} use the route <b>${esc(route)}</b>. Until you fix this, each one opens by its folder name.</p><button class="drafts-link" type="button" data-find="${esc(route)}">Show drafts</button>`);
+    }
+    return out;
+  }
+
+  function render(focusKey) {
+    const all = Object.keys(drafts).length;
+    const found = shown(Object.keys(drafts)).length;
+    part("total").textContent = filtering() ? `${found} of ${plural(all)}` : `${plural(all)} on this machine`;
+    const list = warnings();
+    part("warnings").innerHTML = list.length ? `<details class="drafts-warnings"${view.warningsOpen ? " open" : ""}><summary data-key="warnings">${list.length} ${list.length === 1 ? "warning" : "warnings"}</summary><ul>${list.map((text) => `<li>${text}</li>`).join("")}</ul></details>` : "";
+    if (!all) part("list").innerHTML = '<div class="drafts-none"><p>There are no drafts on this machine. Create the first one with New draft.</p></div>';
+    else if (!found) part("list").innerHTML = '<div class="drafts-none"><p>No drafts found.</p><button class="drafts-btn is-plain" type="button" data-clear>Clear search and filter</button></div>';
+    else part("list").innerHTML = `<ul class="drafts-tree">${groupsIn().filter(visible).map((item) => branch(item, 0)).join("")}${shown(atRoot()).map((slug) => row(slug, 0)).join("")}</ul>`;
+    if (focusKey) root.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+  }
+
+  /* ---------- Dialogs ---------- */
+  let returnKey = "";
+  let waiting = false;
+  function afterClose() {
+    if (!waiting || dialog.open) return;
+    waiting = false;
+    render(returnKey);
+  }
+  function closeDialog() { dialog.close(); afterClose(); }
+  function openDialog(html, key, onSubmit) {
+    if (key) returnKey = key;
+    dialog.innerHTML = html;
+    const form = dialog.querySelector("form");
+    form.addEventListener("submit", (event) => { event.preventDefault(); onSubmit(new FormData(form), form); });
+    waiting = true;
+    if (!dialog.open) dialog.showModal();
+    dialog.querySelector("[autofocus]")?.focus();
+  }
+  on(dialog, "close", afterClose);
+  on(dialog, "click", (event) => { if (event.target === dialog || event.target.closest("[data-cancel]")) closeDialog(); });
+  const showError = (form, html) => { const box = form.querySelector(".drafts-error"); box.innerHTML = html; box.hidden = false; return null; };
+  const parsePath = (text) => text.split("/").map((name) => name.trim().replace(/\s+/g, " ")).filter(Boolean);
+  const cancel = (focus) => `<button class="drafts-btn is-plain" type="button" data-cancel${focus ? " autofocus" : ""}>Cancel</button>`;
+
+  function fields(draft = {}, group = "", position = "") {
+    const off = store.broken ? " disabled" : "";
+    return `<div class="drafts-field"><label for="drafts-title">Title</label><input id="drafts-title" name="title" value="${esc(draft.title ?? "")}" autofocus autocomplete="off"></div>
+    <div class="drafts-field"><label for="drafts-route">Route</label><input id="drafts-route" name="route" value="${esc(draft.route ?? "")}" placeholder="/products" autocomplete="off"><small>Official or planned. Without a route, the draft opens by its folder name.</small></div>
+    <div class="drafts-field"><label for="drafts-desc">Description</label><textarea id="drafts-desc" name="desc" rows="2">${esc(draft.desc ?? "")}</textarea></div>
+    <div class="drafts-pair">
+      <div class="drafts-field"><label for="drafts-group">Group</label><input id="drafts-group" name="group" list="drafts-groups" value="${esc(group)}" autocomplete="off"${off}><datalist id="drafts-groups">${walk().map(({ item }) => `<option value="${esc(pathOf(item.id).join(" / "))}">`).join("")}</datalist></div>
+      <div class="drafts-field"><label for="drafts-position">Position</label><input id="drafts-position" name="position" type="number" min="1" value="${position}"${off}></div>
+    </div>
+    <p class="drafts-note">${store.broken ? brokenText : "Choose a group or type a new one. Use / to create a subgroup, up to 3 levels. Leave it blank to keep the draft at the root, after the folders. Without a position, it goes to the end."}</p>
+    <p class="drafts-error" role="alert" hidden></p>`;
+  }
+  function validate(data, form, slug) {
+    const title = data.get("title").trim();
+    const route = data.get("route").trim();
+    const names = parsePath(data.get("group") || "");
+    if (!title) return showError(form, "Enter a title.");
+    if (route && !route.startsWith("/")) return showError(form, "The route must start with /.");
+    const changed = !slug || drafts[slug].route !== route;
+    const same = changed && addresses.sameRoute(route).find((other) => other !== slug);
+    if (same) return showError(form, `The route ${esc(route)} already has a draft: <a href="${esc(hrefFor(addresses.of(same)))}">${esc(drafts[same].title)}</a>. Create a variation there.`);
+    const folder = changed && route && drafts[route.slice(1)] && !drafts[route.slice(1)].route ? route.slice(1) : "";
+    if (folder && folder !== slug) return showError(form, `That address is already used by the folder ${esc(folder)}.`);
+    if (names.length > MAX_DEPTH) return showError(form, "Use at most 3 group levels.");
+    return { title, route, names, desc: data.get("desc").trim(), position: data.get("position") };
+  }
+
+  function newDialog() {
+    openDialog(`<form novalidate><h2 id="drafts-dialog-title">New draft</h2>
+      <fieldset><legend>Start with</legend><div class="drafts-radios">
+        <label><input type="radio" name="start" value="copy" checked> Existing page</label>
+        <label><input type="radio" name="start" value="blank"> New page</label></div></fieldset>
+      ${fields()}
+      <div class="drafts-actions">${cancel()}<button class="drafts-btn">Continue</button></div></form>`, "new", (data, form) => {
+      const values = validate(data, form, "");
+      if (!values) return;
+      if (data.get("start") === "copy" && !values.route) return showError(form, "Enter the route of the page to copy.");
+      const base = plain(values.title).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "draft";
+      const free = (name) => !addresses.taken(name) || (!drafts[name] && values.route === "/" + name);
+      let slug = base;
+      for (let n = 2; !free(slug); n += 1) slug = `${base}-${n}`;
+      const create = () => {
+        const today = new Date();
+        const date = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+        drafts[slug] = { title: values.title, route: values.route, desc: values.desc, status: "in-progress", date, planned: data.get("start") === "blank" };
+        if (!store.broken) place(slug, values.names, values.position);
+        returnKey = `open:${slug}`;
+        closeDialog();
+        notify(`Draft created at ${addresses.of(slug)}.`);
+      };
+      if (data.get("start") === "blank") return create();
+      openDialog(`<form><h2 id="drafts-dialog-title">Confirm copy</h2>
+        <p class="drafts-note">These files will be copied. The official ones won't change. This list is an example.</p>
+        <ul class="drafts-files">
+          <li><code>${esc(slug)}/clone/pages/${esc(slug)}.tsx</code><span>Used only by this page</span></li>
+          <li><code>_shared/clone/layouts/app-layout.tsx</code><span>Already exists and matches the official file</span></li>
+          <li><code>_shared/clone/components/button.tsx</code><span>Also used by other pages</span></li>
+        </ul>
+        <div class="drafts-actions">${cancel(true)}<button class="drafts-btn">Copy and create</button></div></form>`, "", create);
+    });
+  }
+
+  function editDialog(slug) {
+    const draft = drafts[slug];
+    const owner = groupOf(slug);
+    const position = (owner ? owner.drafts.filter((other) => drafts[other]) : atRoot()).indexOf(slug) + 1;
+    openDialog(`<form novalidate><h2 id="drafts-dialog-title">Draft settings</h2>
+      ${fields(draft, owner ? pathOf(owner.id).join(" / ") : "", position)}
+      <div class="drafts-actions"><button class="drafts-btn is-danger is-first" type="button" data-delete="${esc(slug)}"${store.broken ? " disabled" : ""}>Delete</button>${cancel()}<button class="drafts-btn">Save</button></div></form>`, `edit:${slug}`, (data, form) => {
+      const values = validate(data, form, slug);
+      if (!values) return;
+      const moved = values.names.join("/") !== (owner ? pathOf(owner.id).join("/") : "") || values.position !== String(position);
+      Object.assign(draft, { title: values.title, route: values.route, desc: values.desc });
+      if (!store.broken && moved) place(slug, values.names, values.position);
+      closeDialog();
+      notify("Changes saved in this example.");
+    });
+  }
+
+  function deleteDialog(slug) {
+    openDialog(`<form><h2 id="drafts-dialog-title">Delete “${esc(drafts[slug].title)}”?</h2>
+      <p>This draft has <b>2 files with unapplied changes</b>. Without a backup, deletion is permanent.</p>
+      <ul class="drafts-files"><li><code>clone/pages/${esc(slug)}.tsx</code></li><li><code>clone/components/${esc(slug)}-form.tsx</code></li></ul>
+      <p class="drafts-note">Copies in _shared/ won't be deleted. The files above are an example.</p>
+      <div class="drafts-actions">${cancel(true)}<button class="drafts-btn is-danger">Delete draft</button></div></form>`, "new", () => {
+      unlist(slug);
+      delete drafts[slug];
+      closeDialog();
+      notify("Draft deleted in this example.");
+    });
+  }
+
+  function groupDialog(id) {
+    const { item, parent } = entry(id);
+    const siblings = parent ? parent.groups : index.groups;
+    const inside = new Set(walk([item]).map((found) => found.item.id));
+    const parents = walk().filter((found) => !inside.has(found.item.id) && found.depth + heightOf(item) <= MAX_DEPTH);
+    const isEmpty = !item.drafts.length && !item.groups.length;
+    openDialog(`<form novalidate><h2 id="drafts-dialog-title">Group settings</h2>
+      <div class="drafts-field"><label for="drafts-group-name">Name</label><input id="drafts-group-name" name="name" value="${esc(item.name)}" autofocus autocomplete="off"></div>
+      <div class="drafts-pair">
+        <div class="drafts-field"><label for="drafts-parent">Inside</label><select id="drafts-parent" name="parent"><option value="">List root</option>${parents.map((found) => `<option value="${found.item.id}"${parent?.id === found.item.id ? " selected" : ""}>${esc(pathOf(found.item.id).join(" / "))}</option>`).join("")}</select></div>
+        <div class="drafts-field"><label for="drafts-position">Position</label><input id="drafts-position" name="position" type="number" min="1" value="${siblings.indexOf(item) + 1}"></div>
+      </div>
+      <p class="drafts-note">This only changes how the list is organized. No files are moved.</p>
+      <p class="drafts-error" role="alert" hidden></p>
+      <div class="drafts-actions">${isEmpty ? `<button class="drafts-btn is-danger is-first" type="button" data-drop-group="${id}">Remove empty group</button>` : ""}${cancel()}<button class="drafts-btn">Save</button></div></form>`, `group:${id}`, (data, form) => {
+      const name = data.get("name").trim().replace(/\s+/g, " ");
+      if (!name) return showError(form, "Enter a name.");
+      if (name.includes("/")) return showError(form, "The name can't include /.");
+      const target = data.get("parent") ? entry(data.get("parent")).item.groups : index.groups;
+      if (target.some((other) => other !== item && plain(other.name) === plain(name))) return showError(form, "A group with that name already exists there.");
+      siblings.splice(siblings.indexOf(item), 1);
+      const position = Number(data.get("position")) || target.length + 1;
+      target.splice(Math.min(position - 1, target.length), 0, item);
+      item.name = name;
+      closeDialog();
+      notify("Group saved in this example.");
+    });
+  }
+
+  /* ---------- Actions ---------- */
+  const clear = (text) => { part("q").value = text; view.q = text; view.filter = ""; part("filter").value = ""; render(); part("q").focus(); };
+  on(root, "click", (event) => {
+    const target = event.target.closest("button");
+    if (!target) return;
+    const data = target.dataset;
+    if ("new" in data) newDialog();
+    else if (data.edit) editDialog(data.edit);
+    else if (data.delete) deleteDialog(data.delete);
+    else if (data.group) groupDialog(data.group);
+    else if (data.dropGroup) {
+      const { item, parent } = entry(data.dropGroup);
+      const list = parent ? parent.groups : index.groups;
+      list.splice(list.indexOf(item), 1);
+      returnKey = "new";
+      closeDialog();
+    } else if (data.fold) {
+      if (filtering()) return notify("All folders stay open while you search or filter.");
+      const key = keyOf(entry(data.fold).item);
+      if (view.closed.has(key)) view.closed.delete(key); else view.closed.add(key);
+      storage.set("closed", [...view.closed]);
+      render(`fold:${data.fold}`);
+    } else if (data.drop) { unlist(data.drop); render("warnings"); }
+    else if (data.find) clear(data.find);
+    else if ("clear" in data) clear("");
+  });
+  on(root, "toggle", (event) => { if (event.target.matches?.(".drafts-warnings")) view.warningsOpen = event.target.open; }, true);
+  on(root, "change", (event) => {
+    const slug = event.target.dataset.statusOf;
+    if (!slug) return;
+    drafts[slug].status = event.target.value;
+    render(`status:${slug}`);
+    notify(`Label changed to “${STATUS[drafts[slug].status]}”. Nothing was applied or deleted.`);
+  });
+  on(part("q"), "input", (event) => { view.q = event.target.value; render(); });
+  on(part("filter"), "change", (event) => { view.filter = event.target.value; render(); });
+  render();
+  return () => { controller.abort(); if (dialog.open) dialog.close(); root.replaceChildren(); };
+}
+
+/* Shows the draft in an iframe and exchanges only known messages with it. */
+function mountDraftFrame(root, { title, info, source, onMessage }) {
+  const viewer = document.createElement("div");
+  const frame = document.createElement("iframe");
+  let values = null;
+  let ready = false;
+  viewer.className = "drafts-viewer";
+  frame.title = title;
+  // Without allow-same-origin, the draft can't access this page, its cookies, or its saved data.
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.srcdoc = '<!doctype html><html lang="' + document.documentElement.lang + '" data-info="' + esc(JSON.stringify(info)) + '">' + source;
+  const post = () => { if (ready && values) frame.contentWindow.postMessage({ from: "drafts", type: "options", values }, "*"); };
+  function receive(event) {
+    if (event.source !== frame.contentWindow || event.data?.from !== "draft") return;
+    const { type, kind, path } = event.data;
+    if (type === "ready") { ready = true; post(); }
+    else if (type === "interaction" && ["hover", "pointer", "focus", "escape"].includes(kind)) onMessage({ type, kind });
+    else if (type === "action") onMessage({ type });
+    else if (["navigate", "missing-data"].includes(type) && typeof path === "string") onMessage({ type, path: path.slice(0, 200) });
+  }
+  addEventListener("message", receive);
+  viewer.append(frame);
+  root.replaceChildren(viewer);
+  return {
+    update(next) { values = next; viewer.dataset.device = next.device; post(); },
+    unmount() { removeEventListener("message", receive); viewer.remove(); }
+  };
+}
+
+/* =====================================================================
+   3. DEMO
+   The controls at the top simulate server responses. This file has no
+   server and doesn't provide the real isolation, separate port, or safeguards.
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+
+/* In a real project, this would be in each draft's meta.json. */
+const DRAFTS = {
+  "home": { title: "Home", route: "/", desc: "Three ways to feature best-selling products.", status: "in-review", date: "2026-11-24" },
+  "about": { title: "About", route: "/about", desc: "Store history and contact details.", status: "implemented", date: "2026-11-03" },
+  "sign-in": { title: "Sign in", route: "/sign-in", desc: "Email and password sign-in, with error messages.", status: "approved", date: "2026-11-20" },
+  "create-account": { title: "Create account", route: "/create-account", desc: "One- or two-step sign-up.", status: "in-progress", date: "2026-11-26", planned: true },
+  "reset-password": { title: "Reset password", route: "/reset-password", desc: "Link request and confirmation.", status: "in-progress", date: "2026-11-26" },
+  "orders": { title: "Orders", route: "/orders", desc: "Compare devices, themes, layouts, data, and variations.", status: "in-review", date: "2026-11-27", kind: "orders", set: "orders" },
+  "order": { title: "Order details", route: "/orders/{id}", desc: "Delivery progress and total.", status: "in-progress", date: "2026-11-28", kind: "order", set: "orders" },
+  "profile": { title: "Profile", route: "/profile", desc: "Personal details and preferences.", status: "implemented", date: "2026-10-30" },
+  "new-profile": { title: "New profile", route: "/profile", desc: "Personal details split into tabs.", status: "in-progress", date: "2026-11-29" },
+  "admin": { title: "Overview", route: "/admin", desc: "Daily summary and common shortcuts.", status: "approved", date: "2026-11-22" },
+  "admin-coupons": { title: "Coupons", route: "/admin/coupons", desc: "Shows what happens when a file is blocked.", status: "in-progress", date: "2026-11-30", planned: true, blocked: true },
+  "admin-products": { title: "Product list", route: "/admin/products", desc: "Table and cards with the same data.", status: "in-review", date: "2026-11-25" },
+  "admin-products-new": { title: "New product", route: "/admin/products/new", desc: "Step-by-step form with a preview.", status: "in-progress", date: "2026-11-30" },
+  "admin-finance": { title: "Finance summary", route: "/admin/finance", desc: "Monthly income, expenses, and balance.", status: "in-review", date: "2026-11-18" },
+  "admin-sales": { title: "Sales", route: "/admin/finance/sales", desc: "Comparison by period and product.", status: "in-progress", date: "2026-11-19", planned: true },
+  "admin-payouts": { title: "Payouts", route: "/admin/finance/payouts", desc: "Paid and scheduled amounts.", status: "discarded", date: "2026-11-12", planned: true },
+  "error-page": { title: "Error page", route: "", desc: "Messages for a missing page and a failure.", status: "in-progress", date: "2026-11-15", plain: true },
+  "maintenance": { title: "Maintenance", route: "", desc: "Temporary message during an update.", status: "in-progress", date: "2026-11-16", plain: true }
+};
+/* The same content as _index.json. "promotions" doesn't exist, and "maintenance" isn't in the index. */
+let nextId = 1;
+const group = (name, drafts = [], groups = []) => ({ id: "g" + nextId++, name, drafts, groups });
+const INDEX = {
+  groups: [
+    group("Public", ["home", "about", "promotions"], [group("Account", ["sign-in", "create-account", "reset-password"])]),
+    group("Customer", ["orders", "order", "profile", "new-profile"]),
+    group("Admin", ["admin", "admin-coupons"], [
+      group("Products", ["admin-products", "admin-products-new"]),
+      group("Finance", ["admin-finance"], [group("Reports", ["admin-sales", "admin-payouts"])])
+    ])
+  ],
+  root: ["error-page"]
+};
+const store = { drafts: DRAFTS, index: INDEX, broken: false };
+const addresses = createAddresses(DRAFTS);
+
+/* In a real project, these options would be in draft.tsx. */
+const LAYOUTS = [
+  { value: "header-footer", label: "Header and footer" },
+  { value: "sidebar", label: "Sidebar" },
+  { value: "header", label: "Header only" }
+];
+const OPTIONS = {
+  orders: {
+    layout: LAYOUTS,
+    data: [
+      { value: "default", label: "Default list" },
+      { value: "admin", label: "Administrator" },
+      { value: "many", label: "Many items" },
+      { value: "one", label: "One item" },
+      { value: "empty", label: "Empty list" },
+      { value: "loading", label: "Loading" },
+      { value: "error", label: "Loading error" }
+    ],
+    variation: [
+      { value: "current", label: "A: Current" },
+      { value: "cards", label: "B: Cards" },
+      { value: "summary", label: "C: Summary on the side" },
+      { value: "compact", label: "D: Compact" },
+      { value: "striped", label: "E: Striped rows" },
+      { value: "total", label: "F: Highlighted total" },
+      { value: "bordered", label: "G: Bold borders" },
+      { value: "plain", label: "H: No borders" }
+    ]
+  },
+  order: {
+    layout: LAYOUTS,
+    data: [
+      { value: "preparing", label: "Being prepared" },
+      { value: "delivered", label: "Delivered" },
+      { value: "error", label: "Loading error" }
+    ],
+    variation: [{ value: "current", label: "A: Current" }, { value: "cards", label: "B: Cards" }]
+  },
+  simple: { layout: LAYOUTS }
+};
+const CONFLICTS = {
+  orders: [{ when: { layout: "sidebar", variation: "summary" }, reason: "Sidebar and Summary on the side don't fit together." }]
+};
+
+let toastTimer = 0;
+function notify(text) {
+  clearTimeout(toastTimer);
+  $("toast").textContent = text;
+  toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 4500);
+}
+/* In this file, routes come after #. In a real project, links use the full address, including the port. */
+const hrefFor = (path) => "#" + path;
+function currentRoute() {
+  const [path, query = ""] = (location.hash.slice(1) || DRAFTS_BASE).split("?");
+  return { path, query: new URLSearchParams(query) };
+}
+
+/* Choices are saved by draft or related set. Layout applies to all drafts. The address can change the view without saving. */
+function createState(slug, options) {
+  const draft = DRAFTS[slug];
+  const key = "state:" + (draft.set || slug);
+  const offers = (id, value) => (options[id] || []).some((option) => option.value === value);
+  const defaultTheme = () => {
+    const chosen = document.documentElement.dataset.theme;
+    return chosen || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  };
+  function fromAddress(id) { return currentRoute().query.get("draft-" + id); }
+  function dropFromAddress(id) {
+    const { path, query } = currentRoute();
+    if (!query.has("draft-" + id)) return;
+    query.delete("draft-" + id);
+    history.replaceState(null, "", "#" + path + (query.size ? "?" + query : ""));
+  }
+  return {
+    get(id) {
+      const address = fromAddress(id);
+      if (address !== null) return address;
+      const saved = storage.get(key) || {};
+      const shared = id === "layout" ? storage.get("layout") : null;
+      if (shared && offers("layout", shared)) return shared;
+      return saved[id] ?? (id === "theme" ? defaultTheme() : undefined);
+    },
+    set(id, value) {
+      dropFromAddress(id);
+      storage.set(key, { ...storage.get(key), [id]: value });
+      if (id === "layout") storage.set("layout", value);
+    },
+    reset() {
+      ["device", "theme", "layout", "data", "variation"].forEach(dropFromAddress);
+      storage.set(key, {});
+      storage.set("layout", null);
+    }
+  };
+}
+
+/* ---------- Simplified DevTools ---------- */
+function mountDemoDevTools(root, page) {
+  const controller = new AbortController();
+  const on = (target, type, handler) => target.addEventListener(type, handler, { signal: controller.signal });
+  const box = document.createElement("aside");
+  box.className = "demo-devtools";
+  box.setAttribute("aria-label", "DevTools");
+  box.innerHTML = `<button type="button" aria-label="Open or close the DevTools" aria-expanded="false">&lt;/&gt;</button>
+    <nav aria-label="Development tools"><strong>Development</strong><a href="#/dev">Home</a><a href="${hrefFor(DRAFTS_BASE)}">Drafts</a>${page ? `<a class="is-page" href="${esc(hrefFor(page.href))}" title="${esc(page.title)}" aria-label="${esc(page.title)}">${esc(page.label)} ${page.symbol}</a>` : ""}</nav>`;
+  const button = box.querySelector("button");
+  let pinned = false;
+  let timer = 0;
+  function setOpen(open) {
+    clearTimeout(timer);
+    timer = 0;
+    if (open && !box.classList.contains("is-open")) document.dispatchEvent(new CustomEvent("devtools:open"));
+    box.classList.toggle("is-open", open);
+    button.setAttribute("aria-expanded", String(open));
+    if (!open) pinned = false;
+  }
+  on(box, "pointerenter", (event) => { if (event.pointerType === "mouse") setOpen(true); });
+  function leave() {
+    if (pinned || timer || !box.classList.contains("is-open")) return;
+    timer = setTimeout(() => { timer = 0; if (!box.querySelector("nav").contains(document.activeElement)) setOpen(false); }, 200);
+  }
+  let lastMove = 0;
+  on(box, "pointermove", () => { clearTimeout(timer); timer = 0; lastMove = performance.now(); });
+  on(box, "pointerleave", (event) => { if (event.pointerType === "mouse") leave(); });
+  on(button, "click", () => { if (pinned) setOpen(false); else { setOpen(true); pinned = true; } });
+  on(document, "pointerdown", (event) => { if (!box.contains(event.target)) setOpen(false); });
+  on(box, "focusout", (event) => { if (event.relatedTarget && !box.contains(event.relatedTarget)) setOpen(false); });
+  on(document, "keydown", (event) => {
+    if (event.key !== "Escape" || !box.classList.contains("is-open")) return;
+    const hadFocus = box.contains(document.activeElement);
+    setOpen(false);
+    if (hadFocus) button.focus();
+  });
+  on(document, "drafts:open", () => setOpen(false));
+  on(document, "drafts:interaction", (event) => {
+    if (event.detail.kind !== "hover") setOpen(false);
+    else if (performance.now() - lastMove > 50) leave();
+  });
+  root.replaceChildren(box);
+  return () => { clearTimeout(timer); controller.abort(); box.remove(); };
+}
+
+/* ---------- Screens ---------- */
+let cleanups = [];
+function page(html) { $("stage").innerHTML = `<main class="demo-page">${html}</main>`; }
+
+function showDraft(found, path) {
+  const { slug, param } = found;
+  const draft = DRAFTS[slug];
+  const officialPath = draft.route && !draft.planned ? (param ? path : draft.route) : "";
+  if (draft.blocked) {
+    $("stage").innerHTML = `<main class="drafts-blocked"><h1>This draft wasn't opened</h1>
+      <p>It tried to use one of the project's official files.</p>
+      <dl><div><dt>File that made the request</dt><dd><code>drafts/${esc(slug)}/draft.tsx</code></dd></div>
+      <div><dt>What it tried to use</dt><dd><code>components/button.tsx</code></dd></div>
+      <div><dt>How to fix it</dt><dd>Copy the file to this draft's clone/ folder or to _shared/clone/, then open the draft again.</dd></div></dl>
+      <a href="${hrefFor(DRAFTS_BASE)}">Back to the list</a></main>`;
+    return officialPath;
+  }
+  const kind = draft.kind || "simple";
+  const options = draft.plain ? {} : { ...OPTIONS[kind] };
+  if (kind === "orders") options.variation = options.variation.slice(0, Number($("demo-variations").value));
+  const state = createState(slug, options);
+  const frame = mountDraftFrame($("stage"), {
+    title: "Draft: " + draft.title,
+    info: { kind, title: draft.title, desc: draft.desc, param: param || "1" },
+    source: $("draft-document").innerHTML,
+    onMessage(message) {
+      if (message.type === "interaction") document.dispatchEvent(new CustomEvent("drafts:interaction", { detail: { kind: message.kind } }));
+      if (message.type === "action") notify("Simulated action. Nothing was sent to the system.");
+      if (message.type === "missing-data") notify(`Request blocked. data/ has no response for ${message.path}.`);
+      if (message.type === "navigate") {
+        const target = addresses.forPage(message.path);
+        if (target?.slug) location.hash = addresses.of(target.slug, target.param ? message.path : "");
+        else if (target?.repeated) notify(`${message.path}: more than one draft uses this route. Choose one from the list.`);
+        else notify(`${message.path}: this page doesn't have a draft yet.`);
+      }
+    }
+  });
+  const panel = mountDraftPanel($("draft-root"), DRAFT_PANEL, {
+    options, conflicts: CONFLICTS[kind], state, notify,
+    onChange: (values) => frame.update(values),
+    helpers: { toast: () => notify("[Test] This is a sample message."), reset: state.reset },
+    links: $("demo-devtools").checked ? null : {
+      list: { href: hrefFor(DRAFTS_BASE), label: "Drafts" },
+      official: officialPath && { href: hrefFor(officialPath), label: officialPath, title: "Open the official page: " + officialPath }
+    }
+  });
+  cleanups.push(panel.unmount, frame.unmount);
+  return officialPath;
+}
+
+function render() {
+  cleanups.forEach((clean) => clean());
+  cleanups = [];
+  const { path } = currentRoute();
+  const isLocal = $("demo-local").checked;
+  const hasLogin = $("demo-login").checked;
+  const signedOut = hasLogin && !$("demo-auth").checked;
+  const withDevTools = $("demo-devtools").checked;
+  const onlyHere = $("demo-access").value === "local";
+  const isDrafts = path === DRAFTS_BASE || path.startsWith(DRAFTS_BASE + "/");
+  const isHub = path === "/dev";
+  const draftsAllowed = isLocal && onlyHere && !signedOut;
+  let devtoolsLink = null;
+  $("demo-auth").disabled = !hasLogin;
+  store.broken = $("demo-index").value === "broken";
+
+  if ((isDrafts && (!isLocal || !onlyHere)) || (isHub && (!isLocal || !withDevTools))) {
+    page(`<h1>404</h1><p>${isDrafts ? "Drafts open only in the local environment, on this machine." : "This page doesn't exist."}</p><a href="#/orders">Open the official Orders page</a>`);
+  } else if ((isDrafts || isHub) && signedOut) {
+    page('<h1>Sign in</h1><p>In projects with login, only signed-in users can open drafts.</p><button type="button" id="sign-in">Simulate sign-in</button>');
+    $("sign-in").addEventListener("click", () => { $("demo-auth").checked = true; render(); });
+  } else if (path === DRAFTS_BASE) {
+    cleanups.push(mountDraftsList($("stage"), store, { hub: withDevTools ? "#/dev" : "", notify, hrefFor }));
+  } else if (isDrafts) {
+    const draftPath = path.slice(DRAFTS_BASE.length);
+    const found = addresses.find(draftPath);
+    if (found?.slug) {
+      const official = showDraft(found, draftPath);
+      if (official) devtoolsLink = { href: official, label: official, symbol: "↗", title: "Open the official page: " + official };
+    } else if (found?.repeated) {
+      page(`<h1>This route has more than one draft</h1><p>Choose which one to open. Then keep only one on this route.</p>${found.repeated.map((slug) => `<a href="${hrefFor(addresses.of(slug))}">${esc(DRAFTS[slug].title)}</a>`).join("")}`);
+    } else {
+      page(`<h1>Draft not found</h1><a href="${hrefFor(DRAFTS_BASE)}">Back to the list</a>`);
+    }
+  } else if (isHub) {
+    page(`<h1>Development Hub</h1><p>Simplified page. The DevTools has its own guide.</p><a href="${hrefFor(DRAFTS_BASE)}">Drafts</a>`);
+  } else {
+    page(`<h1>${esc(path)}</h1><p>Simulated official page. It uses nothing from the drafts.</p>`);
+    const found = addresses.forPage(path);
+    if (found?.slug && draftsAllowed) devtoolsLink = { href: addresses.of(found.slug, found.param ? path : ""), label: path, symbol: "✎", title: "Open the draft: " + path };
+  }
+  if (withDevTools && isLocal && !signedOut) cleanups.push(mountDemoDevTools($("devtools-root"), devtoolsLink));
+}
+
+["demo-local", "demo-login", "demo-auth", "demo-devtools", "demo-access", "demo-index", "demo-variations"].forEach((id) => $(id).addEventListener("change", render));
+$("demo-theme").addEventListener("change", (event) => {
+  if (event.target.value) document.documentElement.dataset.theme = event.target.value;
+  else delete document.documentElement.dataset.theme;
+  render();
+});
+addEventListener("hashchange", () => { render(); $("stage").scrollTop = 0; });
+render();
+</script>
+</body>
+</html>
